@@ -16,6 +16,8 @@ final class HUDMonitor: ObservableObject {
     private var lastOwnChange = Date.distantPast
     private var lastDisplay: Float?
     private var lastKeyboard: Float?
+    /// 지금 화면의 노치가 꺼져 있으면(전체 화면에서 노치 숨기기) 키를 가로채지 않고 macOS HUD에 넘긴다 (AppDelegate가 연결)
+    var passToSystem: (() -> Bool)?
 
     // NX_KEYTYPE_*
     private enum Key: Int {
@@ -83,6 +85,7 @@ final class HUDMonitor: ObservableObject {
         let flags = ns.data1 & 0x0000FFFF
         let isDown = ((flags & 0xFF00) >> 8) == 0xA
         guard let key = Key(rawValue: code) else { return Unmanaged.passUnretained(event) }
+        if passToSystem?() == true { return Unmanaged.passUnretained(event) }
 
         let fine = ns.modifierFlags.contains(.option) && ns.modifierFlags.contains(.shift)
         let handled: Bool

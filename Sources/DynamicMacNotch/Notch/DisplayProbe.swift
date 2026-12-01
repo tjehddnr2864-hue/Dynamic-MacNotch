@@ -116,6 +116,20 @@ enum DisplayProbe {
             check(Fullscreen.fromSpaces([space("a", 0), space("b", 4)], connected: ["A", "B"]) == ["B"], "spaces: UUID case ignored")
             check(Fullscreen.fromSpaces([space("Main", 4)], connected: ["A", "B"]) == nil, "spaces: shared Spaces → fall back to windows")
             check(Fullscreen.fromSpaces([], connected: ["A"]) == nil, "spaces: nothing → fall back")
+            check(Fullscreen.sharedSpaceIsFullscreen([space("Main", 4)]) == true, "shared Spaces: full screen")
+            check(Fullscreen.sharedSpaceIsFullscreen([space("Main", 0)]) == false, "shared Spaces: desktop → no display is full screen")
+            check(Fullscreen.sharedSpaceIsFullscreen([space("A", 4), space("B", 0)]) == nil, "separate Spaces: not shared")
+            check(Fullscreen.sharedSpaceIsFullscreen([["Display Identifier": "Main"]]) == nil, "shared Spaces: unknown type")
+            // 전체 화면에서 노치 숨기기: 켰을 때 전체 화면인 디스플레이만, 나머지는 그대로
+            check(Fullscreen.hidden(fullscreen: ["A"], hideOn: true, displays: ["A", "B"]) == ["A"], "hide: only the full-screen display")
+            check(Fullscreen.hidden(fullscreen: ["A"], hideOn: false, displays: ["A", "B"]).isEmpty, "hide off: nothing hidden")
+            check(Fullscreen.hidden(fullscreen: [], hideOn: true, displays: ["A", "B"]).isEmpty, "hide: back when full screen ends")
+            check(Fullscreen.hidden(fullscreen: ["C"], hideOn: true, displays: ["A", "B"]).isEmpty, "hide: display without a notch ignored")
+            check(Fullscreen.hidden(fullscreen: ["A", "B"], hideOn: true, displays: ["A", "B"]) == ["A", "B"], "hide: both full screen")
+            check(Fullscreen.current(order: ["A", "B"], expanded: nil, hidden: ["A"]) == "B", "current skips a hidden notch")
+            check(Fullscreen.current(order: ["A", "B"], expanded: nil, hidden: []) == "A", "current: first when none hidden")
+            check(Fullscreen.current(order: ["A", "B"], expanded: nil, hidden: ["A", "B"]) == "A", "current: all hidden → first")
+            check(Fullscreen.current(order: ["A", "B"], expanded: "B", hidden: []) == "B", "current: the expanded one")
             let fullA = W(layer: 0, owner: "Safari", name: "", frame: CGRect(x: 0, y: 38, width: 1512, height: 944))   // 노치 아래 ~ 화면 끝
             let zoomedA = W(layer: 0, owner: "Safari", name: "", frame: CGRect(x: 0, y: 38, width: 1512, height: 870))  // Dock 위까지
             let fullB = W(layer: 0, owner: "Keynote", name: "", frame: b)

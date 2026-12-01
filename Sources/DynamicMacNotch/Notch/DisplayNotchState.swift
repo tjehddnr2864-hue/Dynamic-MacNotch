@@ -19,7 +19,7 @@ final class DisplayNotchState: ObservableObject {
     /// 음량 줄이 더하는 높이
     static let mediaVolumeRowHeight: CGFloat = 26
     @Published var isHovering = false
-    /// Mission Control 동안 노치를 숨긴 상태 (양쪽이 줄어들며 사라진다)
+    /// 노치가 가려진 동안 (Mission Control, 또는 전체 화면에서 노치 숨기기). 호버·확장·파일 끌기를 받지 않는다.
     @Published var missionControlHidden = false
     /// 길게누르기 진행도 (0...1). 누르는 동안 노치가 최대 6% 부풀어 오른다.
     @Published var pressProgress: CGFloat = 0

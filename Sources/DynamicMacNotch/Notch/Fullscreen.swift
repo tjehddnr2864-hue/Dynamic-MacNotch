@@ -4,7 +4,9 @@ import AppKit
 ///
 /// ① 창 서버가 디스플레이마다 지금 공간의 종류를 알려 준다(비공개 SkyLight, 이 앱은 잠금화면·Mission Control에도 씀).
 ///    전체 화면 공간은 종류가 4다. 디스플레이 이름은 UUID라 디스플레이별로 정확하다.
-/// ② 그 함수가 없거나 '디스플레이마다 별도 공간'이 꺼져 이름이 "Main" 하나뿐이면 창으로 짐작한다:
+/// ② '디스플레이마다 별도 공간'이 꺼져 이름이 "Main" 하나뿐이면, 그 공간이 전체 화면(4)일 때만 창으로 디스플레이를 찾는다
+///    (전체 화면이 아니면 아무 디스플레이도 전체 화면이 아니다 — 최대화 창을 전체 화면으로 잘못 보지 않게).
+/// ③ 그 함수가 없으면 창으로 짐작한다:
 ///    화면 폭을 다 덮고 화면 아래 끝(Dock 자리)까지 내려온 일반 창. (전체 화면에서도 메뉴 막대 창은 목록에 그대로 있어
 ///    메뉴 막대로는 가를 수 없다 — 2026-11 실측. Dock을 자동으로 숨기면 최대화 창을 전체 화면으로 볼 수 있다.)
 /// 공간·앱·화면 구성이 바뀔 때만 읽는다.
@@ -45,6 +47,23 @@ enum Fullscreen {
         return result
     }
 
+    /// 노치를 끌 디스플레이: 설정이 켜져 있고 전체 화면인, 지금 노치가 있는 디스플레이만
+    static func hidden(fullscreen: Set<String>, hideOn: Bool, displays: [String]) -> Set<String> {
+        hideOn ? fullscreen.intersection(displays) : []
+    }
+
+    /// 조작·HUD의 대상이 될 노치: 펼쳐진 것 → 꺼지지 않은 첫 노치 → 맨 앞
+    static func current(order: [String], expanded: String?, hidden: Set<String>) -> String? {
+        if let expanded, order.contains(expanded) { return expanded }
+        return order.first { !hidden.contains($0) } ?? order.first
+    }
+
+    /// ② 공간이 하나뿐("Main")일 때 그 공간이 전체 화면인지. 공간이 여럿이거나 종류를 알 수 없으면 nil.
+    static func sharedSpaceIsFullscreen(_ spaces: [[String: Any]]) -> Bool? {
+        guard spaces.count == 1, let type = (spaces[0]["Current Space"] as? [String: Any])?["type"] as? Int else { return nil }
+        return type == 4
+    }
+
     private typealias ConnectionFn = @convention(c) () -> Int32
     private typealias SpacesFn = @convention(c) (Int32) -> Unmanaged<CFArray>?
     private static let spacesFunctions: (ConnectionFn, SpacesFn)? = {
@@ -59,8 +78,14 @@ enum Fullscreen {
         let connected = NSScreen.screens.compactMap(Displays.uuid(of:))
         if let (connection, copySpaces) = spacesFunctions,
            let spaces = copySpaces(connection())?.takeRetainedValue() as? [[String: Any]],
-           let result = fromSpaces(spaces, connected: connected) {
-            return result
+           !spaces.isEmpty {
+            if let result = fromSpaces(spaces, connected: connected) { return result }
+            if let shared = sharedSpaceIsFullscreen(spaces) {
+                guard shared else { return [] }
+                let found = fromWindows()
+                // 창으로 못 찾으면 메뉴 막대가 있는 주 디스플레이로 본다
+                return found.isEmpty ? Set(connected.prefix(1)) : found
+            }
         }
         return fromWindows()
     }

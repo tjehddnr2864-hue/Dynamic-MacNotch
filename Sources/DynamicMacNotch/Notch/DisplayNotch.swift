@@ -121,11 +121,15 @@ final class DisplayNotch: NotchGestureDelegate {
 
     // 창을 숨기는 이유가 여럿이다. 알파는 여기서만 정해 서로 덮어쓰지 않게 한다.
     private var lockHidden = false
-    private var missionControlHidden = false
+    /// 가리는 이유: Mission Control, 전체 화면(설정 '전체 화면에서 노치 숨기기'). 둘은 따로 켜지고 꺼진다.
+    private var missionControlActive = false
+    private(set) var fullscreenHidden = false
+    /// 줄어드는 움직임이 끝나 창이 투명해졌는지
+    private var coverHidden = false
     private var hideWork: DispatchWorkItem?
 
     private func applyPanelVisibility(animated: Bool) {
-        if lockHidden || missionControlHidden {
+        if lockHidden || coverHidden {
             panel.alphaValue = 0
             panel.ignoresMouseEvents = true
         } else if animated {
@@ -141,33 +145,47 @@ final class DisplayNotch: NotchGestureDelegate {
     /// Mission Control이 열리면 노치의 양쪽이 줄어들며 사라지고, 끝나면 돌아온다.
     /// 창을 내리지 않고 투명하게만 한다 (내리면 Space 전환 때 깜빡이고 순서가 틀어질 수 있다).
     func setMissionControlActive(_ active: Bool) {
+        missionControlActive = active
+        applyCover()
+    }
+
+    /// 이 디스플레이가 전체 화면이면 노치를 끈다: 사라지고, 마우스·파일 끌기·키 입력을 받지 않는다.
+    /// 전체 화면이 끝나면 그대로 돌아온다. 같은 값이 다시 와도 아무 일도 하지 않는다.
+    func setFullscreenHidden(_ hidden: Bool) {
+        guard hidden != fullscreenHidden else { return }
+        fullscreenHidden = hidden
+        if hidden { releaseKeyFocus() }   // 트레이·메모가 키를 받던 중이면 원래 앱에 돌려준다
+        applyCover()
+    }
+
+    private func applyCover() {
         hideWork?.cancel()
         hideWork = nil
         let reduce = vm.reduceMotion
-        if active {
+        if missionControlActive || fullscreenHidden {
             cancelPress()
             hoverOpenWork?.cancel()
             vm.endPress()
             vm.isHovering = false
             if vm.isFileDragging { vm.endFileDrag(dropped: false) }
             collapse()
-            panel.ignoresMouseEvents = true   // 그 자리의 Mission Control 창을 누를 수 있게
+            panel.ignoresMouseEvents = true   // 그 자리의 Mission Control 창·전체 화면 앱을 누를 수 있게
+            guard !coverHidden else { return }
             withAnimation(reduce ? .easeOut(duration: 0.1) : .easeIn(duration: 0.2)) { vm.missionControlHidden = true }
             let work = DispatchWorkItem { [weak self] in
-                guard let self else { return }
-                self.missionControlHidden = true
+                guard let self, self.missionControlActive || self.fullscreenHidden else { return }
+                self.coverHidden = true
                 self.applyPanelVisibility(animated: false)
             }
             hideWork = work
             DispatchQueue.main.asyncAfter(deadline: .now() + (reduce ? 0.1 : 0.2), execute: work)
         } else {
-            missionControlHidden = false
+            coverHidden = false
             applyPanelVisibility(animated: false)
             withAnimation(reduce ? .easeOut(duration: 0.1) : .spring(response: 0.28, dampingFraction: 0.85)) { vm.missionControlHidden = false }
         }
     }
 
-    /// 잠금 중에만 잠금화면 노치를 보인다. 풀리면 화면 밖으로 치워 평소 동작(드래그 등)에 끼어들지 않게 한다.
     func setLockPanelVisible(_ visible: Bool) {
         prepareLockPanel()
         if visible {

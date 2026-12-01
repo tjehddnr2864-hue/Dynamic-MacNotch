@@ -49,6 +49,8 @@ final class AppSettings: ObservableObject {
     @Setting("displayFallbackToMain", default: true) var displayFallbackToMain: Bool
     /// 전체 화면 앱이 떠 있는 디스플레이에서는 알림·HUD를 컴팩트로 (다른 디스플레이는 원래대로)
     @Setting("fullscreenCompact", default: false) var fullscreenCompact: Bool
+    /// 전체 화면 앱이 떠 있는 디스플레이에서는 노치를 끄고, 전체 화면이 끝나면 되돌린다 (다른 디스플레이는 그대로)
+    @Setting("fullscreenHide", default: false) var fullscreenHide: Bool
     @Setting("alertScope", default: AlertScope.main) var alertScope: AlertScope
     /// 중요한 알림은 노치를 켠 모든 디스플레이에 보인다
     @Setting("criticalAlertsEnabled", default: true) var criticalAlertsEnabled: Bool

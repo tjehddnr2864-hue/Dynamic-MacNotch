@@ -9,7 +9,12 @@ final class NotchHub {
     /// 노치를 켠 디스플레이 전부 (주 디스플레이가 먼저). 비는 일이 없다.
     private(set) var displays: [DisplayNotch] = []
     /// 지금 조작의 대상이 되는 노치: 펼쳐진 것, 없으면 맨 앞
-    var current: DisplayNotch { displays.first { $0.vm.isExpanded } ?? displays[0] }
+    /// 전체 화면이라 꺼 둔 노치는 피한다 (HUD·알약이 꺼진 화면에 뜨지 않게)
+    var current: DisplayNotch {
+        let uuid = Fullscreen.current(order: displays.map(\.uuid), expanded: displays.first { $0.vm.isExpanded }?.uuid,
+                                      hidden: hiddenUUIDs)
+        return displays.first { $0.uuid == uuid } ?? displays[0]
+    }
 
     /// 어느 디스플레이에서든 확장이 접힐 때
     let collapsed = PassthroughSubject<Void, Never>()
@@ -52,8 +57,8 @@ final class NotchHub {
             .dropFirst(2)
             .sink { [weak self] in DispatchQueue.main.async { self?.sync() } }
             .store(in: &cancellables)
-        settings.$fullscreenCompact
-            .sink { [weak self] on in DispatchQueue.main.async { self?.updateFullscreenWatch(on) } }
+        settings.$fullscreenCompact.combineLatest(settings.$fullscreenHide)
+            .sink { [weak self] compact, hide in DispatchQueue.main.async { self?.updateFullscreenWatch(compact || hide) } }
             .store(in: &cancellables)
         // 무엇을 보일지 정하는 설정이 바뀌면 지금 보이는 항목을 다시 맞춘다
         settings.$displayContent.map { _ in () }
@@ -75,6 +80,7 @@ final class NotchHub {
                 .sink { [weak self] _ in
                     self?.screensAsleep = asleep
                     self?.scheduleResourceDemand()
+                    if !asleep { self?.scheduleFullscreenChecks() }
                 }
                 .store(in: &cancellables)
         }
@@ -97,11 +103,12 @@ final class NotchHub {
     /// 일회성 알림이 잠깐 가린 것은 보이는 것으로 본다 (끊었다 이으면 더 비싸다).
     /// 측정을 요청한 적이 없으면 측정 객체를 만들지 않는다.
     private func updateResourceDemand() {
-        let paused = panelsHidden || missionControlActive || screensAsleep || center.lockActivity != nil
+        let allPaused = panelsHidden || missionControlActive || screensAsleep || center.lockActivity != nil
         let resource = settings.resourceSlots, both = settings.bothSlots
         var current = Set<String>()
         for display in displays {
             current.insert(display.uuid)
+            let paused = allPaused || display.fullscreenHidden   // 전체 화면이라 꺼 둔 노치는 측정하지 않는다
             var metrics = Set<MonitorMetric>()
             if !paused, let top = display.vm.topPersistent {
                 if top.kind == .resource { metrics = [resource.left, resource.right] }
@@ -137,6 +144,8 @@ final class NotchHub {
             guard displays.isEmpty else { return }
             wanted = [""]
         }
+        // 화면 구성이 바뀌면 전체 화면 여부도 다시 본다 (모니터를 빼고 꽂을 때 꼬이지 않게)
+        scheduleFullscreenChecks()
         guard wanted != displays.map(\.uuid) else {
             updateContexts()
             return
@@ -154,35 +163,86 @@ final class NotchHub {
         if lockPanelShown, lockDisplay !== wasLockDisplay { lockDisplay?.setLockPanelVisible(true) }
     }
 
-    /// 각 노치에 자기 상황을 알려 주고, 바뀌었으면 보이는 항목을 다시 맞춘다
-    /// 전체 화면인 디스플레이 (설정 '전체 화면에서 컴팩트로'를 켰을 때만 읽는다)
+    // MARK: - 전체 화면 (컴팩트로 · 노치 숨기기)
+
+    /// 전체 화면인 디스플레이 (설정 '전체 화면에서 컴팩트로'나 '노치 숨기기'를 켰을 때만 읽는다)
     private var fullscreenUUIDs = Set<String>()
+    /// 전체 화면이라 노치를 꺼 둔 디스플레이
+    private(set) var hiddenUUIDs = Set<String>()
     private var fullscreenObservers: [NSObjectProtocol] = []
+    private var fullscreenChecks: [DispatchWorkItem] = []
+    /// 꺼 둔 노치가 있는 동안만 도는 확인 (알림을 놓쳐 전체 화면이 끝났는데 꺼진 채 남지 않게)
+    private var hiddenRecheck: Timer?
 
     private func updateFullscreenWatch(_ on: Bool) {
         fullscreenObservers.forEach { NSWorkspace.shared.notificationCenter.removeObserver($0) }
         fullscreenObservers = []
         if on {
-            // 전체 화면에 들어가고 나오면 공간이 바뀐다. 앱 전환·화면 구성 변화도 함께 본다.
-            for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification] {
+            // 전체 화면에 들어가고 나오면 공간이 바뀐다. 앱 전환·앱 종료도 함께 본다.
+            for name in [NSWorkspace.activeSpaceDidChangeNotification, NSWorkspace.didActivateApplicationNotification,
+                         NSWorkspace.didTerminateApplicationNotification] {
                 fullscreenObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
-                    // 전체 화면 전환 애니메이션(약 0.7초)이 끝난 뒤의 창 목록을 본다
-                    for delay in [0.4, 1.0, 2.0] {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { self?.refreshFullscreen() }
-                    }
+                    self?.scheduleFullscreenChecks()
                 })
             }
         }
         refreshFullscreen()
     }
 
-    private func refreshFullscreen() {
-        let now = settings.fullscreenCompact ? Fullscreen.current() : []
-        guard now != fullscreenUUIDs else { return }
-        fullscreenUUIDs = now
-        updateContexts()
+    /// 전체 화면 전환 움직임(약 0.7초)이 끝난 뒤의 상태를 본다. 바로·0.4·1·2초에 확인하고, 새로 오면 앞의 확인은 버린다.
+    private func scheduleFullscreenChecks() {
+        guard settings.fullscreenCompact || settings.fullscreenHide else { return }
+        fullscreenChecks.forEach { $0.cancel() }
+        fullscreenChecks = [0.4, 1.0, 2.0].map { delay in
+            let work = DispatchWorkItem { [weak self] in self?.refreshFullscreen() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+            return work
+        }
     }
 
+    private func refreshFullscreen() {
+        let watching = settings.fullscreenCompact || settings.fullscreenHide
+        let now = watching ? Fullscreen.current() : []
+        if now != fullscreenUUIDs {
+            fullscreenUUIDs = now
+            updateContexts()
+        }
+        applyFullscreenHide()
+    }
+
+    /// 노치를 끄고 켜는 곳은 여기 하나다. 매번 설정·전체 화면·지금 노치로 처음부터 계산해 맞춘다 (상태가 어긋나도 다음 확인에서 바로잡힌다).
+    private func applyFullscreenHide() {
+        let hidden = Fullscreen.hidden(fullscreen: fullscreenUUIDs, hideOn: settings.fullscreenHide, displays: displays.map(\.uuid))
+        let changed = hidden != hiddenUUIDs
+        hiddenUUIDs = hidden
+        for display in displays {
+            let hide = hidden.contains(display.uuid)
+            guard display.fullscreenHidden != hide else { continue }
+            display.setFullscreenHidden(hide)
+            if !hide { display.refreshHover() }
+        }
+        if changed {
+            center.paused = anyHovering
+            scheduleResourceDemand()
+        }
+        if hidden.isEmpty {
+            hiddenRecheck?.invalidate()
+            hiddenRecheck = nil
+        } else if hiddenRecheck == nil {
+            let t = Timer(timeInterval: 2, repeats: true) { [weak self] _ in self?.refreshFullscreen() }
+            t.tolerance = 0.5
+            RunLoop.main.add(t, forMode: .common)
+            hiddenRecheck = t
+        }
+    }
+
+    /// 지금 키보드를 받는 화면(활성 화면)의 노치가 전체 화면이라 꺼져 있는지. HUD 키를 macOS에 넘길지 정한다.
+    var focusedDisplayHidden: Bool {
+        guard !hiddenUUIDs.isEmpty, let screen = NSScreen.main, let uuid = Displays.uuid(of: screen) else { return false }
+        return hiddenUUIDs.contains(uuid)
+    }
+
+    /// 각 노치에 자기 상황을 알려 주고, 바뀌었으면 보이는 항목을 다시 맞춘다
     private func updateContexts() {
         let enabled = displays.map(\.uuid)
         let main = Displays.screens.first.flatMap(Displays.uuid(of:)) ?? enabled[0]
@@ -213,6 +273,7 @@ final class NotchHub {
         // 숨겨야 하는 동안 생긴 노치는 숨긴 채로 시작한다
         if panelsHidden { display.setMainPanelHidden(true, animated: false) }
         if missionControlActive { display.setMissionControlActive(true) }
+        if hiddenUUIDs.contains(uuid) { display.setFullscreenHidden(true) }
         return display
     }
 
