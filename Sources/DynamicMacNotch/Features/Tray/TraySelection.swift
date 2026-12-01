@@ -1,4 +1,7 @@
 import Foundation
+#if DEV
+import AppKit   // 시험용 클립보드 (`--tray-probe`)
+#endif
 
 /// 트레이 파일 선택. 화면과 저장소에 의존하지 않는 순수 계산이다 (`--tray-probe`로 확인).
 struct TraySelection: Equatable {
@@ -238,6 +241,26 @@ enum TrayProbe {
         defaults.set(try? JSONSerialization.data(withJSONObject: stray), forKey: "trayDelivered")
         _ = store()
         check(fm.fileExists(atPath: other.path), "never cleans outside the tray folder")
+        // 붙여넣기: 실제 클립보드 대신 시험용 클립보드를 쓴다. 확장자가 있는 파일(과 파일 묶음)만 들어간다
+        let board = NSPasteboard(name: NSPasteboard.Name("dmn-tray-probe-" + UUID().uuidString))
+        defer { board.releaseGlobally() }
+        let doc = desk.appendingPathComponent("f.pdf"), bare = desk.appendingPathComponent("README")
+        let folder = desk.appendingPathComponent("Folder.v2", isDirectory: true), bundle = desk.appendingPathComponent("G.app", isDirectory: true)
+        try? png.write(to: doc); try? png.write(to: bare)
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: bundle, withIntermediateDirectories: true)
+        board.clearContents()
+        board.setString("hello.txt", forType: .string)
+        check(!TrayStore.clipboardHasFiles(board) && tray.paste(from: board) == 0, "text on the clipboard is not pasted")
+        board.clearContents()
+        board.writeObjects([doc, bare, folder, bundle, desk.appendingPathComponent("gone.txt")] as [NSURL])
+        check(TrayStore.clipboardHasFiles(board), "files on the clipboard are seen")
+        check(TrayStore.pastableFiles(board).map(\.lastPathComponent) == ["f.pdf", "G.app"], "only files with an extension (and packages)")
+        let pasted = tray.paste(from: board)
+        check(pasted == 2 && tray.items.count == 2, "paste adds them")
+        check(tray.paste(from: board) == 0 && tray.items.count == 2, "pasting again adds no duplicates")
+        tray.clear()
+        check(fm.fileExists(atPath: doc.path), "a pasted file stays where it was")
         // 예전 버전이 저장한 항목(isOnlyCopy 없음)도 읽는다
         let old = [["id": UUID().uuidString, "bookmark": Data().base64EncodedString(), "path": file.path, "added": Date().timeIntervalSinceReferenceDate, "isCopy": false] as [String: Any]]
         defaults.set(try? JSONSerialization.data(withJSONObject: old), forKey: "trayItems")

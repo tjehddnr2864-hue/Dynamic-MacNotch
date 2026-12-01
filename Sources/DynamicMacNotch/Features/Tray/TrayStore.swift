@@ -259,6 +259,36 @@ final class TrayStore: NSObject, ObservableObject, NSSharingServiceDelegate {
         if let data = try? JSONEncoder().encode(items) { defaults.set(data, forKey: storeKey) }
     }
 
+    // MARK: - 붙여넣기
+
+    /// 클립보드에 파일이 있어 보이는지 (종류만 보고 내용은 읽지 않는다 — 메뉴 표시용)
+    static func clipboardHasFiles(_ pb: NSPasteboard = .general) -> Bool {
+        pb.types?.contains(.fileURL) == true
+    }
+
+    /// 클립보드의 파일 중 트레이에 넣을 수 있는 것. 글·이미지 데이터·폴더·확장자 없는 파일은 뺀다.
+    static func pastableFiles(_ pb: NSPasteboard) -> [URL] {
+        let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        return urls.filter(isPastableFile)
+    }
+
+    /// 확장자가 있는 파일만. 폴더는 빼고, 파일처럼 보이는 묶음(.app·.pages 등)은 넣는다.
+    static func isPastableFile(_ url: URL) -> Bool {
+        guard url.isFileURL, !url.pathExtension.isEmpty else { return false }
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) else { return false }
+        return !isDir.boolValue || NSWorkspace.shared.isFilePackage(atPath: url.path)
+    }
+
+    /// 사용자가 ⌘V나 '붙여넣기'를 눌렀을 때만 부른다. 반환: 새로 들어간 파일 수
+    @discardableResult
+    func paste(from pb: NSPasteboard = .general) -> Int {
+        let before = items.count
+        let urls = Self.pastableFiles(pb)
+        if !urls.isEmpty { add(urls) }
+        return items.count - before
+    }
+
     // MARK: - 드롭 처리
 
     static func loadURLs(_ providers: [NSItemProvider], completion: @escaping ([URL]) -> Void) {

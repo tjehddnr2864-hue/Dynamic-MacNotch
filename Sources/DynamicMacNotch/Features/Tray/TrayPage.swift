@@ -168,6 +168,9 @@ struct TrayPage: View {
                     .background(
                         Color.black.opacity(0.001)
                             .gesture(marqueeGesture(width: viewport.size.width, height: viewport.size.height, proxy: proxy))
+                            .contextMenu {
+                                Button(T("붙여넣기", "Paste")) { TrayPaste.run(store) }
+                            }
                     )
                     .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(Self.gridSpace)).minY } action: {
                         marqueeBase.wrappedValue.contentTop = $0
@@ -276,6 +279,9 @@ final class TrayKeyNSView: NSView {
         case 126: direction = .up
         case 0 where command:   // ⌘A
             store.selectAll()
+            return
+        case 9 where command && !shift:   // ⌘V: 클립보드의 파일 붙여넣기
+            TrayPaste.run(store)
             return
         case 53 where !store.selection.isEmpty:   // Esc
             store.clearSelection()
@@ -431,6 +437,7 @@ final class TrayItemNSView: NSView, NSDraggingSource {
         if !store.selection.contains(item.id) { store.select(item, command: false, shift: false) }
         let selected = store.items.filter { store.selection.contains($0.id) }
         let menu = NSMenu()
+        menu.autoenablesItems = false
         func add(_ title: String, _ action: @escaping () -> Void) {
             let mi = NSMenuItem(title: title, action: #selector(MenuAction.run), keyEquivalent: "")
             let target = MenuAction(action)
@@ -443,8 +450,19 @@ final class TrayItemNSView: NSView, NSDraggingSource {
         add(T("Finder에서 보기", "Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(urls) }
         add(T("에어드랍", "AirDrop")) { store.airDrop(urls) }
         menu.addItem(.separator())
+        add(T("붙여넣기", "Paste")) { TrayPaste.run(store) }
+        menu.items.last?.isEnabled = TrayStore.clipboardHasFiles()
+        menu.addItem(.separator())
         add(T("트레이에서 빼기", "Remove from Tray")) { store.remove(ids: Set(selected.map(\.id))) }
         NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
+}
+
+/// 트레이 붙여넣기 (⌘V·우클릭 메뉴 공통). 파일이 있는 트레이 화면에서만 불린다.
+enum TrayPaste {
+    static func run(_ store: TrayStore) {
+        store.requestKeyFocus?()   // 이어서 ⌘V를 누를 수 있게
+        if store.paste() > 0 { Haptics.perform() } else { NSSound.beep() }
     }
 }
 
