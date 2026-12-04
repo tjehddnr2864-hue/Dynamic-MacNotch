@@ -251,16 +251,40 @@ enum TrayProbe {
         try? fm.createDirectory(at: bundle, withIntermediateDirectories: true)
         board.clearContents()
         board.setString("hello.txt", forType: .string)
-        check(!TrayStore.clipboardHasFiles(board) && tray.paste(from: board) == 0, "text on the clipboard is not pasted")
+        check(!TrayStore.clipboardHasPastable(board) && tray.paste(from: board) == 0, "text on the clipboard is not pasted")
         board.clearContents()
         board.writeObjects([doc, bare, folder, bundle, desk.appendingPathComponent("gone.txt")] as [NSURL])
-        check(TrayStore.clipboardHasFiles(board), "files on the clipboard are seen")
+        check(TrayStore.clipboardHasPastable(board), "files on the clipboard are seen")
         check(TrayStore.pastableFiles(board).map(\.lastPathComponent) == ["f.pdf", "G.app"], "only files with an extension (and packages)")
         let pasted = tray.paste(from: board)
         check(pasted == 2 && tray.items.count == 2, "paste adds them")
         check(tray.paste(from: board) == 0 && tray.items.count == 2, "pasting again adds no duplicates")
         tray.clear()
         check(fm.fileExists(atPath: doc.path), "a pasted file stays where it was")
+        // 이미지만 있는 클립보드 (스크린샷 '복사', 웹 이미지 복사): PNG 파일로 트레이 폴더에 보관
+        board.clearContents()
+        board.setData(png, forType: .png)
+        check(TrayStore.clipboardHasPastable(board), "an image on the clipboard is seen")
+        check(tray.paste(from: board) == 1, "an image is pasted")
+        let img = tray.items.last
+        check(img?.isOnlyCopy == true && img?.path.hasPrefix(copies.path) == true && img?.path.hasSuffix(".png") == true
+              && (try? Data(contentsOf: URL(fileURLWithPath: img?.path ?? ""))) == png, "kept as a .png in the tray folder")
+        check(tray.paste(from: board) == 0 && tray.items.count == 1, "the same image is not pasted twice")
+        board.clearContents()
+        let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8, samplesPerPixel: 4,
+                                      hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        board.setData(bitmap.tiffRepresentation!, forType: .tiff)
+        check(tray.paste(from: board) == 1 && (tray.items.last.flatMap { try? Data(contentsOf: $0.url) }?.prefix(4)) == png.prefix(4), "a TIFF-only image becomes a PNG")
+        // Finder 복사는 파일과 아이콘 그림을 함께 싣는다: 파일만 들어간다
+        tray.clear()
+        board.clearContents()
+        board.writeObjects([doc] as [NSURL])
+        board.setData(bitmap.tiffRepresentation!, forType: .tiff)
+        check(tray.paste(from: board) == 1 && tray.items.first?.path.hasSuffix("f.pdf") == true, "files win over the icon image")
+        board.clearContents()
+        board.setString("https://example.com/a.png", forType: .string)
+        check(tray.paste(from: board) == 0, "a copied link is not pasted")
+        tray.clear()
         // 예전 버전이 저장한 항목(isOnlyCopy 없음)도 읽는다
         let old = [["id": UUID().uuidString, "bookmark": Data().base64EncodedString(), "path": file.path, "added": Date().timeIntervalSinceReferenceDate, "isCopy": false] as [String: Any]]
         defaults.set(try? JSONSerialization.data(withJSONObject: old), forKey: "trayItems")

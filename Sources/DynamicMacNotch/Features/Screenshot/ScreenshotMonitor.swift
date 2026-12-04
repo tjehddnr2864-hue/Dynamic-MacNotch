@@ -333,7 +333,8 @@ final class ScreenshotMonitor: ObservableObject {
         return tempFolder.appendingPathComponent(fileName(for: date) + ".png")
     }
 
-    private static var tempFolder: URL { FileManager.default.temporaryDirectory.appendingPathComponent("DynamicMacNotch", isDirectory: true) }
+    /// 스크린샷 임시 폴더 (10분 뒤 정리됨 — 트레이에 붙일 때는 복사본으로 보관한다)
+    static var tempFolder: URL { FileManager.default.temporaryDirectory.appendingPathComponent("DynamicMacNotch", isDirectory: true) }
     /// 끌어 놓은 앱·에어드랍이 파일을 다 읽을 시간
     static let tempKeep: TimeInterval = 10 * 60
 

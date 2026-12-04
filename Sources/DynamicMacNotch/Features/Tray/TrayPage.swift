@@ -456,7 +456,7 @@ final class TrayItemNSView: NSView, NSDraggingSource {
         add(T("에어드랍", "AirDrop")) { store.airDrop(urls) }
         menu.addItem(.separator())
         add(T("붙여넣기", "Paste")) { TrayPaste.run(store) }
-        menu.items.last?.isEnabled = TrayStore.clipboardHasFiles()
+        menu.items.last?.isEnabled = TrayStore.clipboardHasPastable()
         menu.addItem(.separator())
         add(T("트레이에서 빼기", "Remove from Tray")) { store.remove(ids: Set(selected.map(\.id))) }
         NSMenu.popUpContextMenu(menu, with: event, for: self)

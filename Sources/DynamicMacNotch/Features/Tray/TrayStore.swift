@@ -261,12 +261,13 @@ final class TrayStore: NSObject, ObservableObject, NSSharingServiceDelegate {
 
     // MARK: - 붙여넣기
 
-    /// 클립보드에 파일이 있어 보이는지 (종류만 보고 내용은 읽지 않는다 — 메뉴 표시용)
-    static func clipboardHasFiles(_ pb: NSPasteboard = .general) -> Bool {
-        pb.types?.contains(.fileURL) == true
+    /// 클립보드에 붙일 수 있는 것(파일이나 이미지)이 있어 보이는지 (종류만 보고 내용은 읽지 않는다 — 메뉴 표시용)
+    static func clipboardHasPastable(_ pb: NSPasteboard = .general) -> Bool {
+        guard let types = pb.types else { return false }
+        return types.contains(.fileURL) || types.contains(.png) || types.contains(.tiff)
     }
 
-    /// 클립보드의 파일 중 트레이에 넣을 수 있는 것. 글·이미지 데이터·폴더·확장자 없는 파일은 뺀다.
+    /// 클립보드의 파일 중 트레이에 넣을 수 있는 것. 글·폴더·확장자 없는 파일은 뺀다.
     static func pastableFiles(_ pb: NSPasteboard) -> [URL] {
         let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
         return urls.filter(isPastableFile)
@@ -280,12 +281,49 @@ final class TrayStore: NSObject, ObservableObject, NSSharingServiceDelegate {
         return !isDir.boolValue || NSWorkspace.shared.isFilePackage(atPath: url.path)
     }
 
-    /// 사용자가 ⌘V나 '붙여넣기'를 눌렀을 때만 부른다. 반환: 새로 들어간 파일 수
+    /// 파일 없이 이미지만 있는 클립보드 (스크린샷 '복사', 웹에서 이미지 복사)의 PNG.
+    /// PNG가 있으면 그대로, TIFF만 있으면 PNG로 바꾼다. 글만 있으면 nil.
+    static func pastableImage(_ pb: NSPasteboard) -> Data? {
+        if let png = pb.data(forType: .png), !png.isEmpty { return png }
+        guard let tiff = pb.data(forType: .tiff), let rep = NSBitmapImageRep(data: tiff) else { return nil }
+        return rep.representation(using: .png, properties: [:])
+    }
+
+    /// 이미지_년_월_일_시_분_초.png
+    static func pastedImageName(_ date: Date = Date()) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy_MM_dd_HH_mm_ss"
+        return T("이미지_", "Image_") + f.string(from: date) + ".png"
+    }
+
+    /// 같은 클립보드 이미지를 두 번 붙이지 않게 (클립보드가 바뀌면 다시 붙일 수 있다)
+    private var lastPastedImage: (board: String, change: Int)?
+
+    /// 사용자가 ⌘V나 '붙여넣기'를 눌렀을 때만 부른다. 반환: 새로 들어간 항목 수
+    /// 파일이 있으면 파일만 넣는다 (Finder는 파일과 함께 아이콘 그림도 싣는다). 파일이 없으면 이미지를 PNG 파일로 보관한다.
     @discardableResult
     func paste(from pb: NSPasteboard = .general) -> Int {
         let before = items.count
         let urls = Self.pastableFiles(pb)
-        if !urls.isEmpty { add(urls) }
+        if !urls.isEmpty {
+            // 스크린샷 임시 폴더의 파일은 곧 지워지므로 복사본으로 보관한다
+            let temp = ScreenshotMonitor.tempFolder.standardizedFileURL.path + "/"
+            var refs: [URL] = []
+            for url in urls {
+                if url.standardizedFileURL.path.hasPrefix(temp), !items.contains(where: { $0.path == url.path }),
+                   let data = try? Data(contentsOf: url) {
+                    _ = addData(data, name: url.lastPathComponent)
+                } else {
+                    refs.append(url)
+                }
+            }
+            if !refs.isEmpty { add(refs) }
+            return items.count - before
+        }
+        let mark = (board: pb.name.rawValue, change: pb.changeCount)
+        guard lastPastedImage.map({ $0 != mark }) ?? true, let png = Self.pastableImage(pb) else { return 0 }
+        if addData(png, name: Self.pastedImageName()) { lastPastedImage = mark }
         return items.count - before
     }
 
