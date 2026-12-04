@@ -13,11 +13,16 @@ struct TrayPage: View {
     private static let gridSpace = "trayViewport"
 
     var body: some View {
-        if (vm.isFileDragging && !vm.shared.trayItemDragActive) || store.items.isEmpty {
-            dropZones
-        } else {
-            itemList
+        Group {
+            if (vm.isFileDragging && !vm.shared.trayItemDragActive) || store.items.isEmpty {
+                dropZones
+            } else {
+                itemList
+            }
         }
+        // 이 화면이 보이는 동안 노치 위에서 누른 ⌘V를 트레이에 붙인다 (에어드랍·트레이 두 칸 화면 포함)
+        .onAppear { TrayPasteKey.shared.attach(vm, store: store) }
+        .onDisappear { TrayPasteKey.shared.detach(vm) }
     }
 
     /// 드래그 중: [에어드랍] [트레이] 두 영역
@@ -47,7 +52,7 @@ struct TrayPage: View {
             .onDrop(of: [.fileURL], isTargeted: targetBinding(z)) { providers in
                 handleDrop(providers, zone: z)
             }
-            .help(vm.isFileDragging ? "" : (z == .airdrop ? T("클릭해서 에어드랍으로 보낼 파일 고르기", "Click to choose files to AirDrop") : T("클릭해서 트레이에 추가할 파일 고르기", "Click to choose files for the tray")))
+            .help(vm.isFileDragging ? "" : (z == .airdrop ? T("클릭해서 에어드랍으로 보낼 파일 고르기 · ⌘V는 트레이에 붙여넣기", "Click to choose files to AirDrop · ⌘V pastes into the tray") : T("클릭해서 트레이에 추가할 파일 고르기 · ⌘V로 붙여넣기", "Click to choose files for the tray · ⌘V to paste")))
     }
 
     private let hoverState = State(initialValue: TrayStore.DropZone?.none)
@@ -458,10 +463,11 @@ final class TrayItemNSView: NSView, NSDraggingSource {
     }
 }
 
-/// 트레이 붙여넣기 (⌘V·우클릭 메뉴 공통). 파일이 있는 트레이 화면에서만 불린다.
+/// 트레이 붙여넣기 (⌘V·우클릭 메뉴 공통). 트레이 화면이 보일 때만 불린다.
 enum TrayPaste {
-    static func run(_ store: TrayStore) {
-        store.requestKeyFocus?()   // 이어서 ⌘V를 누를 수 있게
+    /// focus: 트레이가 키 입력을 받게 할지 (노치 위 ⌘V로 붙일 때는 앞의 앱 키보드를 빼앗지 않는다)
+    static func run(_ store: TrayStore, focus: Bool = true) {
+        if focus { store.requestKeyFocus?() }   // 이어서 ⌘V를 누를 수 있게
         if store.paste() > 0 { Haptics.perform() } else { NSSound.beep() }
     }
 }

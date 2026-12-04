@@ -68,6 +68,10 @@ final class NotchHub {
             .dropFirst(6)
             .sink { [weak self] in DispatchQueue.main.async { self?.resyncPersistentOrder() } }
             .store(in: &cancellables)
+        // 전체 화면이라 꺼 둔 노치에 스크린샷 카드가 오고 가면 그 노치를 켰다 끈다
+        center.objectWillChange
+            .sink { [weak self] _ in DispatchQueue.main.async { self?.applyFullscreenHideIfNeeded() } }
+            .store(in: &cancellables)
         // 자원 측정: 보이는 항목·설정이 바뀌거나 화면이 꺼지고 켜지면 다시 계산
         center.objectWillChange.map { _ in () }
             .merge(with: settings.objectWillChange.map { _ in () })
@@ -167,8 +171,9 @@ final class NotchHub {
 
     /// 전체 화면인 디스플레이 (설정 '전체 화면에서 컴팩트로'나 '노치 숨기기'를 켰을 때만 읽는다)
     private var fullscreenUUIDs = Set<String>()
-    /// 전체 화면이라 노치를 꺼 둔 디스플레이
+    /// 전체 화면이라 노치를 꺼 둔 디스플레이 (스크린샷 카드가 떠 있는 동안은 빠진다)
     private(set) var hiddenUUIDs = Set<String>()
+    private var lastShowingCheck: Set<String> = []
     private var fullscreenObservers: [NSObjectProtocol] = []
     private var fullscreenChecks: [DispatchWorkItem] = []
     /// 꺼 둔 노치가 있는 동안만 도는 확인 (알림을 놓쳐 전체 화면이 끝났는데 꺼진 채 남지 않게)
@@ -212,7 +217,10 @@ final class NotchHub {
 
     /// 노치를 끄고 켜는 곳은 여기 하나다. 매번 설정·전체 화면·지금 노치로 처음부터 계산해 맞춘다 (상태가 어긋나도 다음 확인에서 바로잡힌다).
     private func applyFullscreenHide() {
-        let hidden = Fullscreen.hidden(fullscreen: fullscreenUUIDs, hideOn: settings.fullscreenHide, displays: displays.map(\.uuid))
+        let targets = Fullscreen.hidden(fullscreen: fullscreenUUIDs, hideOn: settings.fullscreenHide, displays: displays.map(\.uuid))
+        let showing = Set(displays.filter { targets.contains($0.uuid) && Fullscreen.showsThroughHide($0.vm.displayed?.kind) }.map(\.uuid))
+        lastShowingCheck = showing
+        let hidden = targets.subtracting(showing)
         let changed = hidden != hiddenUUIDs
         hiddenUUIDs = hidden
         for display in displays {
@@ -225,7 +233,8 @@ final class NotchHub {
             center.paused = anyHovering
             scheduleResourceDemand()
         }
-        if hidden.isEmpty {
+        // 전체 화면인 노치가 있는 동안 (카드 때문에 잠깐 켠 동안 포함) 2초마다 다시 본다
+        if targets.isEmpty {
             hiddenRecheck?.invalidate()
             hiddenRecheck = nil
         } else if hiddenRecheck == nil {
@@ -234,6 +243,14 @@ final class NotchHub {
             RunLoop.main.add(t, forMode: .common)
             hiddenRecheck = t
         }
+    }
+
+    /// 알림이 바뀔 때: 전체 화면인 노치가 있고 카드가 보이는 노치가 달라졌을 때만 다시 맞춘다 (평소에는 비교 한 번)
+    private func applyFullscreenHideIfNeeded() {
+        guard settings.fullscreenHide, !fullscreenUUIDs.isEmpty else { return }
+        let showing = Set(displays.filter { fullscreenUUIDs.contains($0.uuid) && Fullscreen.showsThroughHide($0.vm.displayed?.kind) }.map(\.uuid))
+        guard showing != lastShowingCheck else { return }
+        applyFullscreenHide()
     }
 
     /// 지금 키보드를 받는 화면(활성 화면)의 노치가 전체 화면이라 꺼져 있는지. HUD 키를 macOS에 넘길지 정한다.

@@ -47,10 +47,14 @@ enum Fullscreen {
         return result
     }
 
-    /// 노치를 끌 디스플레이: 설정이 켜져 있고 전체 화면인, 지금 노치가 있는 디스플레이만
-    static func hidden(fullscreen: Set<String>, hideOn: Bool, displays: [String]) -> Set<String> {
-        hideOn ? fullscreen.intersection(displays) : []
+    /// 노치를 끌 디스플레이: 설정이 켜져 있고 전체 화면인, 지금 노치가 있는 디스플레이만.
+    /// showing: 버튼으로 다뤄야 하는 카드(스크린샷)를 보이는 중인 디스플레이 — 카드가 떠 있는 동안만 켜 둔다.
+    static func hidden(fullscreen: Set<String>, hideOn: Bool, displays: [String], showing: Set<String> = []) -> Set<String> {
+        hideOn ? fullscreen.intersection(displays).subtracting(showing) : []
     }
+
+    /// 숨긴 노치에서도 잠깐 보여야 하는 항목 (스크린샷 카드: 복사·저장·끌어내기를 노치에서만 할 수 있다)
+    static func showsThroughHide(_ kind: ActivityKind?) -> Bool { kind == .screenshot }
 
     /// 조작·HUD의 대상이 될 노치: 펼쳐진 것 → 꺼지지 않은 첫 노치 → 맨 앞
     static func current(order: [String], expanded: String?, hidden: Set<String>) -> String? {
