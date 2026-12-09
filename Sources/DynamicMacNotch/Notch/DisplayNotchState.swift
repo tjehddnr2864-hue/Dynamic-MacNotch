@@ -251,13 +251,6 @@ final class DisplayNotchState: ObservableObject {
     var willExpand: (() -> Void)?
 
     func expand(page: ExpandedPage) {
-        // 들어가려고 좌우로 벌어지던 중에 다시 열면 닫지 않고 그대로 둔다
-        if let work = collapseWork {
-            work.cancel()
-            collapseWork = nil
-            withAnimation(openSpring) { stretch = CGSize(width: 1, height: 1) }
-            return
-        }
         guard !isExpanded else { return }
         reemergeWork?.cancel()
         reemergeWork = nil
@@ -351,7 +344,7 @@ final class DisplayNotchState: ObservableObject {
     /// 음악 팝업이 펼쳐져 있으면 음량 줄을 꺼내 바뀌는 값을 보인다. 처리했으면 true (그때는 HUD를 띄우지 않는다).
     @discardableResult
     func flashMediaVolume() -> Bool {
-        guard isExpanded, collapseWork == nil, expandedPage == .activity(.media) else { return false }
+        guard isExpanded, expandedPage == .activity(.media) else { return false }
         if !mediaVolumeShown {
             volumeFlashing = true
             withAnimation(openSpring) { mediaVolumeShown = true }
@@ -378,41 +371,25 @@ final class DisplayNotchState: ObservableObject {
 
     // MARK: 닫기
 
-    /// 펼친 팝업이 들어갈 때: 먼저 좌우로 살짝 벌어졌다가(flare) 점점 빨라지며 노치로 빨려 들어간다.
-    static let flareDuration: TimeInterval = 0.09
-    static let flareWidth: CGFloat = 1.04
-    private var collapseWork: DispatchWorkItem?
-
-    /// 빨려 들어가는 움직임: 천천히 출발해 끝으로 갈수록 빨라진다 (ease-in 곡선). 음악 팝업은 크므로 조금 길게.
+    /// 들어가는 움직임: 여는 스프링(0.42초, 처음이 빠름)과 비슷한 빠르기로, 튕김 없이 바로 들어간다. 음악 팝업은 크므로 조금 길게.
     func collapseCurve(media: Bool) -> Animation {
-        reduceMotion ? .easeInOut(duration: 0.18) : .timingCurve(0.5, 0, 0.8, 0.45, duration: media ? Self.mediaCollapseDuration : Self.collapseDuration)
+        reduceMotion ? .easeInOut(duration: 0.18) : .spring(duration: media ? Self.mediaCollapseDuration : Self.collapseDuration, bounce: 0)
     }
-    static let collapseDuration: TimeInterval = 0.32
-    static let mediaCollapseDuration: TimeInterval = 0.4
+    static let collapseDuration: TimeInterval = 0.3
+    static let mediaCollapseDuration: TimeInterval = 0.34
 
     /// 상시 항목으로 돌아갈 때: 노치가 완전히 들어갔다가 그 항목이 다시 나온다 (그동안 컴팩트를 비운다)
     private(set) var reemerging = false
     private var reemergeWork: DispatchWorkItem?
 
-    /// 바깥 클릭·마우스가 떠날 때 등 평소 닫기 (벌어졌다가 들어간다)
+    /// 바깥 클릭·마우스가 떠날 때 등 평소 닫기
     func collapse() {
-        guard isExpanded, collapseWork == nil else { return }
-        let media = expandedPage == .activity(.media)
-        guard !reduceMotion else { return finishCollapse(media: media) }
-        withAnimation(.easeOut(duration: Self.flareDuration)) { stretch = CGSize(width: Self.flareWidth, height: 1) }
-        let work = DispatchWorkItem { [weak self] in
-            self?.collapseWork = nil
-            self?.finishCollapse(media: media)
-        }
-        collapseWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.flareDuration, execute: work)
+        finishCollapse(media: expandedPage == .activity(.media))
     }
 
-    /// 꾸밈 없이 바로 닫는다 (잠금·Mission Control·전체 화면 숨김·설정 창 열기·디스플레이 제거)
+    /// 잠금·Mission Control·전체 화면 숨김·디스플레이 제거 때 (지금은 평소 닫기와 같다)
     func collapseNow() {
-        collapseWork?.cancel()
-        collapseWork = nil
-        finishCollapse(media: expandedPage == .activity(.media))
+        collapse()
         stretch = CGSize(width: 1, height: 1)
     }
 

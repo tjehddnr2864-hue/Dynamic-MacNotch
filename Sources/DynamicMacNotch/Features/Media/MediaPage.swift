@@ -168,6 +168,8 @@ struct VolumeRow: View {
                 .font(.system(size: 11, weight: .semibold))
                 .frame(width: 18, height: 18)
         })
+        // 음량 키·제어 센터로 바뀐 값은 바가 미끄러지듯 따라간다 (직접 끄는 동안은 손가락을 바로 따라감)
+        .animation(dragging == nil ? .spring(response: 0.22, dampingFraction: 0.9) : nil, value: level)
         .foregroundStyle(.white.opacity(enabled ? 0.6 : 0.25))
         .opacity(enabled ? 1 : 0.6)
         .padding(.horizontal, 4)
