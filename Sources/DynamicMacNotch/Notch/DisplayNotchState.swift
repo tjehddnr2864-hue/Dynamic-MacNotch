@@ -377,6 +377,8 @@ final class DisplayNotchState: ObservableObject {
     }
     static let collapseDuration: TimeInterval = 0.3
     static let mediaCollapseDuration: TimeInterval = 0.34
+    /// 상시 항목이 다시 나오기 시작하는 때를 들어가기가 끝나기 이만큼 전으로 당긴다 (스프링 끝부분은 거의 움직이지 않아 쉬는 것처럼 보인다)
+    static let reemergeLead: TimeInterval = 0.07
 
     /// 상시 항목으로 돌아갈 때: 노치가 완전히 들어갔다가 그 항목이 다시 나온다 (그동안 컴팩트를 비운다)
     private(set) var reemerging = false
@@ -419,7 +421,7 @@ final class DisplayNotchState: ObservableObject {
                 }
             }
             reemergeWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
+            DispatchQueue.main.asyncAfter(deadline: .now() + duration - Self.reemergeLead, execute: work)
         }
         MemoryTrim.soon()
         DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.2) { [weak self] in
