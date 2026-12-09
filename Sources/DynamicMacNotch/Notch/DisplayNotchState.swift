@@ -151,8 +151,9 @@ final class DisplayNotchState: ObservableObject {
 
     var state: NotchState {
         let s = baseState
-        // 팝업이 들어가는 동안 상시 항목은 비워 둔다 → 다 들어간 뒤 다시 나온다
-        if reemerging, s == .compact, displayed?.id == topPersistent?.id { return .idle }
+        // 팝업이 들어가는 동안 노치는 비워 둔다 → 다 들어간 뒤 그다음 보일 것(펼친 동안 바꾼 밝기 HUD, 없으면 상시 항목)이 나온다.
+        // 들어가는 팝업 위에 HUD가 겹쳐 보이지 않게 한다.
+        if reemerging, s == .compact || s == .detail { return .idle }
         // 컴팩트끼리 다른 항목으로 바뀌는 순간(예: 음악 → 블루투스)에는 먼저 노치 안으로 들어갔다가 나온다.
         if s == .compact, let shown = shownCompactKind, let kind = displayed?.kind, kind != shown {
             return .idle
@@ -380,7 +381,8 @@ final class DisplayNotchState: ObservableObject {
     /// 상시 항목이 다시 나오기 시작하는 때를 들어가기가 끝나기 이만큼 전으로 당긴다 (스프링 끝부분은 거의 움직이지 않아 쉬는 것처럼 보인다)
     static let reemergeLead: TimeInterval = 0.07
 
-    /// 상시 항목으로 돌아갈 때: 노치가 완전히 들어갔다가 그 항목이 다시 나온다 (그동안 컴팩트를 비운다)
+    /// 닫힌 뒤 보일 것이 있을 때: 노치가 완전히 들어갔다가 그것이 나온다 (그동안 컴팩트·상세를 비운다).
+    /// 펼친 동안 밝기를 바꿨으면 마지막 밝기 HUD가 먼저 나오고, 끝나면 들어갔다가 상시 항목이 나온다 (컴팩트 교체 애니메이션).
     private(set) var reemerging = false
     private var reemergeWork: DispatchWorkItem?
 
@@ -401,8 +403,10 @@ final class DisplayNotchState: ObservableObject {
         let duration = media ? Self.mediaCollapseDuration : Self.collapseDuration
         animationOverride = animation
         cancelVolumeFlash()
-        // 닫힌 뒤 보일 것이 상시 항목이면, 들어갔다가 다시 나온다
-        let toPersistent = !reduceMotion && center.lockActivity == nil && visibleTransient == nil && topPersistent != nil
+        // 닫힌 뒤 보일 것(일회성 알림이나 상시 항목)이 있으면, 다 들어간 뒤 나온다
+        let toPersistent = !reduceMotion && center.lockActivity == nil && displayed != nil
+        // 펼친 동안 바꾼 밝기·음량 HUD는 닫힌 뒤에 처음 보이므로, 표시 시간을 지금부터 다시 센다 (같은 종류를 다시 올리면 타이머만 새로 시작)
+        if let hud = visibleTransient, hud.kind == .hud { center.post(hud) }
         withAnimation(animation) {
             isExpanded = false
             cameraOn = false   // 노치를 닫으면 카메라 끔
