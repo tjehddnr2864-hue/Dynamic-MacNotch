@@ -157,7 +157,7 @@ final class NotchHub {
         let wasLockDisplay = lockDisplay
         for display in displays where !wanted.contains(display.uuid) {
             observers[display.uuid] = nil
-            display.vm.collapse()
+            display.vm.collapseNow()
             display.tearDown()
         }
         displays = wanted.map { uuid in displays.first { $0.uuid == uuid } ?? makeDisplay(uuid) }
@@ -324,7 +324,11 @@ final class NotchHub {
 
     // MARK: - 모든 디스플레이에
 
-    func collapseAll() { displays.forEach { $0.vm.collapse() } }
+    /// now: 꾸밈 없이 바로 (잠금화면)
+    func collapseAll(now: Bool = false) { displays.forEach { now ? $0.vm.collapseNow() : $0.vm.collapse() } }
+
+    /// 음악 팝업이 펼쳐져 있으면 음량 줄을 잠깐 꺼낸다 (HUD 대신). 처리했으면 true
+    func flashMediaVolume() -> Bool { displays.contains { $0.vm.flashMediaVolume() } }
 
     func shake() { displays.forEach { $0.vm.shake() } }
 

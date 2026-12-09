@@ -151,6 +151,8 @@ final class DisplayNotchState: ObservableObject {
 
     var state: NotchState {
         let s = baseState
+        // 팝업이 들어가는 동안 상시 항목은 비워 둔다 → 다 들어간 뒤 다시 나온다
+        if reemerging, s == .compact, displayed?.id == topPersistent?.id { return .idle }
         // 컴팩트끼리 다른 항목으로 바뀌는 순간(예: 음악 → 블루투스)에는 먼저 노치 안으로 들어갔다가 나온다.
         if s == .compact, let shown = shownCompactKind, let kind = displayed?.kind, kind != shown {
             return .idle
@@ -249,7 +251,18 @@ final class DisplayNotchState: ObservableObject {
     var willExpand: (() -> Void)?
 
     func expand(page: ExpandedPage) {
+        // 들어가려고 좌우로 벌어지던 중에 다시 열면 닫지 않고 그대로 둔다
+        if let work = collapseWork {
+            work.cancel()
+            collapseWork = nil
+            withAnimation(openSpring) { stretch = CGSize(width: 1, height: 1) }
+            return
+        }
         guard !isExpanded else { return }
+        reemergeWork?.cancel()
+        reemergeWork = nil
+        reemerging = false
+        cancelVolumeFlash()
         willExpand?()
         if page == .home { ensureValidHome() }
         expandedPage = page
@@ -320,27 +333,122 @@ final class DisplayNotchState: ObservableObject {
     /// 지금 진행 중인 전환에 쓸 애니메이션 (뷰의 크기·상태 애니메이션이 이 값을 따른다).
     private(set) var animationOverride: Animation?
 
-    /// 음악 팝업은 닫힐 때 조금 더 천천히 (0.55초)
-    var mediaCollapseSpring: Animation {
-        reduceMotion ? .easeInOut(duration: 0.18) : .spring(duration: 0.55, bounce: 0.06)
-    }
-
     /// 음량 줄을 펼치거나 접는다: 팝업이 한 줄만큼 아래로 늘어나며 줄이 나타난다.
     func toggleMediaVolume() {
         guard isExpanded, expandedPage == .activity(.media) else { return }
+        cancelVolumeFlash()   // 직접 열고 닫은 줄은 저절로 들어가지 않는다
         withAnimation(openSpring) { mediaVolumeShown.toggle() }
     }
 
+    // MARK: 음악 팝업에서 음량을 바꿀 때 음량 줄을 잠깐 보이기
+
+    /// 음량 키로 잠깐 꺼낸 줄인지 (직접 길게 눌러 연 줄은 그대로 둔다)
+    private var volumeFlashing = false
+    private var volumeFlashWork: DispatchWorkItem?
+    /// 마지막으로 음량을 바꾼 뒤 줄이 남아 있는 시간
+    static let volumeFlashHold: TimeInterval = 1.6
+
+    /// 음악 팝업이 펼쳐져 있으면 음량 줄을 꺼내 바뀌는 값을 보인다. 처리했으면 true (그때는 HUD를 띄우지 않는다).
+    @discardableResult
+    func flashMediaVolume() -> Bool {
+        guard isExpanded, collapseWork == nil, expandedPage == .activity(.media) else { return false }
+        if !mediaVolumeShown {
+            volumeFlashing = true
+            withAnimation(openSpring) { mediaVolumeShown = true }
+        }
+        guard volumeFlashing else { return true }
+        volumeFlashWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self, self.volumeFlashing else { return }
+            self.volumeFlashing = false
+            self.volumeFlashWork = nil
+            guard self.isExpanded, self.expandedPage == .activity(.media) else { return }
+            withAnimation(self.openSpring) { self.mediaVolumeShown = false }
+        }
+        volumeFlashWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.volumeFlashHold, execute: work)
+        return true
+    }
+
+    private func cancelVolumeFlash() {
+        volumeFlashWork?.cancel()
+        volumeFlashWork = nil
+        volumeFlashing = false
+    }
+
+    // MARK: 닫기
+
+    /// 펼친 팝업이 들어갈 때: 먼저 좌우로 살짝 벌어졌다가(flare) 점점 빨라지며 노치로 빨려 들어간다.
+    static let flareDuration: TimeInterval = 0.09
+    static let flareWidth: CGFloat = 1.04
+    private var collapseWork: DispatchWorkItem?
+
+    /// 빨려 들어가는 움직임: 천천히 출발해 끝으로 갈수록 빨라진다 (ease-in 곡선). 음악 팝업은 크므로 조금 길게.
+    func collapseCurve(media: Bool) -> Animation {
+        reduceMotion ? .easeInOut(duration: 0.18) : .timingCurve(0.5, 0, 0.8, 0.45, duration: media ? Self.mediaCollapseDuration : Self.collapseDuration)
+    }
+    static let collapseDuration: TimeInterval = 0.32
+    static let mediaCollapseDuration: TimeInterval = 0.4
+
+    /// 상시 항목으로 돌아갈 때: 노치가 완전히 들어갔다가 그 항목이 다시 나온다 (그동안 컴팩트를 비운다)
+    private(set) var reemerging = false
+    private var reemergeWork: DispatchWorkItem?
+
+    /// 바깥 클릭·마우스가 떠날 때 등 평소 닫기 (벌어졌다가 들어간다)
     func collapse() {
+        guard isExpanded, collapseWork == nil else { return }
+        let media = expandedPage == .activity(.media)
+        guard !reduceMotion else { return finishCollapse(media: media) }
+        withAnimation(.easeOut(duration: Self.flareDuration)) { stretch = CGSize(width: Self.flareWidth, height: 1) }
+        let work = DispatchWorkItem { [weak self] in
+            self?.collapseWork = nil
+            self?.finishCollapse(media: media)
+        }
+        collapseWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.flareDuration, execute: work)
+    }
+
+    /// 꾸밈 없이 바로 닫는다 (잠금·Mission Control·전체 화면 숨김·설정 창 열기·디스플레이 제거)
+    func collapseNow() {
+        collapseWork?.cancel()
+        collapseWork = nil
+        finishCollapse(media: expandedPage == .activity(.media))
+        stretch = CGSize(width: 1, height: 1)
+    }
+
+    private func finishCollapse(media: Bool) {
         guard isExpanded else { return }
-        let animation = expandedPage == .activity(.media) ? mediaCollapseSpring : closeSpring
+        let animation = collapseCurve(media: media)
+        let duration = media ? Self.mediaCollapseDuration : Self.collapseDuration
         animationOverride = animation
+        cancelVolumeFlash()
+        // 닫힌 뒤 보일 것이 상시 항목이면, 들어갔다가 다시 나온다
+        let toPersistent = !reduceMotion && center.lockActivity == nil && visibleTransient == nil && topPersistent != nil
         withAnimation(animation) {
             isExpanded = false
             cameraOn = false   // 노치를 닫으면 카메라 끔
+            stretch = CGSize(width: 1, height: 1)
+            reemerging = toPersistent
+        }
+        if toPersistent {
+            reemergeWork?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                guard let self else { return }
+                self.reemergeWork = nil
+                self.animationOverride = nil   // 다시 나오는 쪽은 여는 스프링으로
+                withAnimation(self.openSpring) {
+                    self.reemerging = false
+                    self.objectWillChange.send()
+                }
+            }
+            reemergeWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + duration, execute: work)
         }
         MemoryTrim.soon()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.animationOverride = nil }
+        DispatchQueue.main.asyncAfter(deadline: .now() + duration + 0.2) { [weak self] in
+            guard let self, self.animationOverride == animation else { return }
+            self.animationOverride = nil
+        }
     }
 
     func beginPress(duration: TimeInterval) {
@@ -439,6 +547,7 @@ final class DisplayNotchState: ObservableObject {
         guard case .activity(let current) = expandedPage, current != kind else { return }
         let pages = persistentPages
         pageForward = (pages.firstIndex(of: kind) ?? 0) >= (pages.firstIndex(of: current) ?? 0)
+        cancelVolumeFlash()
         withAnimation(openSpring) {
             expandedPage = .activity(kind)
             mediaVolumeShown = false

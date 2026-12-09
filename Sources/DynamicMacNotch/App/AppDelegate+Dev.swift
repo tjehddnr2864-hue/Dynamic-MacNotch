@@ -36,6 +36,7 @@ extension AppDelegate {
             case "recstop": self.recording.stop()   // 개발용: 녹화 정지(⌃⌘Esc)
             case "pick": FilePicker.choose(.tray) { self.tray.add($0) }   // 개발용: 트레이 파일 선택 창
             case "volrow": self.vm.toggleMediaVolume()   // 개발용: 음악 팝업 음량 줄 토글
+            case "volflash": _ = self.hub.flashMediaVolume()   // 개발용: 음량 키를 누른 것처럼 음량 줄을 잠깐 꺼냄 (음량은 바꾸지 않음)
             case "favtoggle": self.media.toggleFavorite()   // 개발용: 즐겨찾기 토글
             case let c where c.hasPrefix("trayadd:"):   // 개발용
                 self.tray.add(String(c.dropFirst(8)).split(separator: "|").map { URL(fileURLWithPath: String($0)) })
@@ -216,7 +217,7 @@ extension AppDelegate {
             case "displaystate":   // 개발용: 노치가 어느 디스플레이에 있는지 기록
                 let lines = ["selection=\(self.settings.notchDisplays) paused=\(self.center.paused)"]
                     + self.hub.displays.map { d in
-                        "notch uuid=\(d.uuid.prefix(8)) panel=\(d.panel.frame) screen=\((d.panel.screen.flatMap(Displays.uuid(of:)) ?? "-").prefix(8)) alpha=\(d.panel.alphaValue) size=\(d.vm.notchSize) expanded=\(d.vm.isExpanded) state=\(d.vm.state) page=\(d.vm.homeOption.key) shown=\(d.vm.displayed?.kind.rawValue ?? "-") fullscreen=\(d.vm.context.fullscreen) hidden=\(d.fullscreenHidden)"
+                        "notch uuid=\(d.uuid.prefix(8)) panel=\(d.panel.frame) screen=\((d.panel.screen.flatMap(Displays.uuid(of:)) ?? "-").prefix(8)) alpha=\(d.panel.alphaValue) size=\(d.vm.notchSize) expanded=\(d.vm.isExpanded) state=\(d.vm.state) page=\(d.vm.homeOption.key) shown=\(d.vm.displayed?.kind.rawValue ?? "-") fullscreen=\(d.vm.context.fullscreen) hidden=\(d.fullscreenHidden) vol=\(d.vm.mediaVolumeShown) stretch=\(d.vm.stretch.width)"
                     }
                     + Displays.all().map { "display \($0.uuid) \($0.label) builtIn=\($0.isBuiltIn) notch=\($0.hasNotch)" }
                 try? (lines.joined(separator: "\n") + "\n").write(toFile: NSTemporaryDirectory() + "dmn-display.txt", atomically: true, encoding: .utf8)

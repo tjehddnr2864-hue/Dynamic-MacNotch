@@ -76,7 +76,7 @@ final class LockScreenManager: ObservableObject {
         self.preview = preview
         isLocked = true
         swapWork?.cancel()
-        hub.collapseAll()
+        hub.collapseAll(now: true)
         let independent = !preview && settings.lockNotchEnabled && hub.lockPanelReady
         if !preview { hub.setMainPanelsHidden(true, animated: false) }
         // 화면 보호기 상태는 잠글 때 실제 상태로 다시 맞춘다 (끝남 알림을 놓쳐 '실행 중'으로 남는 일 방지)

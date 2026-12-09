@@ -18,6 +18,8 @@ final class HUDMonitor: ObservableObject {
     private var lastKeyboard: Float?
     /// 지금 화면의 노치가 꺼져 있으면(전체 화면에서 노치 숨기기) 키를 가로채지 않고 macOS HUD에 넘긴다 (AppDelegate가 연결)
     var passToSystem: (() -> Bool)?
+    /// 음악 팝업이 펼쳐져 있으면 HUD 대신 그 팝업의 음량 줄을 잠깐 보인다 (AppDelegate가 연결). 처리했으면 true
+    var volumeToPopup: (() -> Bool)?
 
     // NX_KEYTYPE_*
     private enum Key: Int {
@@ -128,6 +130,7 @@ final class HUDMonitor: ObservableObject {
     }
 
     private func showVolume() {
+        if volumeToPopup?() == true { return }
         let device = AudioOutput.defaultDevice()
         guard let volume = AudioOutput.volume(device) else { return }
         let muted = AudioOutput.isMuted(device)
@@ -148,10 +151,12 @@ final class HUDMonitor: ObservableObject {
     /// 제어 센터 등 키 없이 바뀐 음량도 표시한다. 기본 출력 기기 음량 구독은 OutputRoute 한 곳에서만 한다.
     private func observeAudio() {
         OutputRoute.shared.onExternalVolumeChange = { [weak self] in
-            // 방금 키로 바꾼 값은 이미 표시됨, 음악 팝업 음량 바에서 바꾼 값은 HUD를 띄우지 않음
-            guard let self, self.settings.hudVolume,
-                  Date().timeIntervalSince(self.lastOwnChange) > 0.4,
-                  Date().timeIntervalSince(AudioOutput.lastUIChange) > 0.6 else { return }
+            // 음악 팝업 음량 바에서 바꾼 값은 HUD를 띄우지 않음
+            guard let self, Date().timeIntervalSince(AudioOutput.lastUIChange) > 0.6 else { return }
+            // 음악 팝업이 펼쳐져 있으면 HUD 설정과 무관하게 그 팝업의 음량 줄로 보인다 (시스템 HUD로 바꾼 경우 포함)
+            if self.volumeToPopup?() == true { return }
+            // 방금 키로 바꾼 값은 이미 표시됨
+            guard self.settings.hudVolume, Date().timeIntervalSince(self.lastOwnChange) > 0.4 else { return }
             self.showVolume()
         }
     }

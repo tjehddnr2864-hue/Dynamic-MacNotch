@@ -168,7 +168,7 @@ final class DisplayNotch: NotchGestureDelegate {
             vm.endPress()
             vm.isHovering = false
             if vm.isFileDragging { vm.endFileDrag(dropped: false) }
-            collapse()
+            collapse(now: true)
             panel.ignoresMouseEvents = true   // 그 자리의 Mission Control 창·전체 화면 앱을 누를 수 있게
             guard !coverHidden else { return }
             withAnimation(reduce ? .easeOut(duration: 0.1) : .easeIn(duration: 0.2)) { vm.missionControlHidden = true }
@@ -424,8 +424,9 @@ final class DisplayNotch: NotchGestureDelegate {
         if haptic { Haptics.perform() }
     }
 
-    private func collapse() {
-        vm.collapse()
+    /// now: 꾸밈 없이 바로 (Mission Control·전체 화면으로 가릴 때)
+    private func collapse(now: Bool = false) {
+        if now { vm.collapseNow() } else { vm.collapse() }
         lastCollapse = Date()
     }
 
