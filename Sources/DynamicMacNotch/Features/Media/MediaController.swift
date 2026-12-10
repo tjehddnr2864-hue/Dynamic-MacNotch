@@ -35,6 +35,8 @@ final class MediaController: ObservableObject {
     private var hideWork: DispatchWorkItem?
     /// 곡이 바뀐 직후 새 앨범아트를 기다리는 곡 변경 팝업 (아트·색이 맞은 뒤에 띄운다)
     private var trackPopupWork: DispatchWorkItem?
+    /// 곡 변경 알림을 띄워도 되는지 (AppDelegate가 연결: 펼친 노치가 없을 때만 — 컴팩트 상시 표시 상태에서 바뀐 곡만 알린다)
+    var canShowTrackPopup: () -> Bool = { true }
     private var artworkDate = Date.distantPast
     private var lastTrackKey: String?
     private var lastArtworkTrack: String?
@@ -561,7 +563,8 @@ final class MediaController: ObservableObject {
     }
 
     private func postTrackPopup() {
-        guard let np = nowPlaying, np.playing else { return }
+        // 음악 팝업 등 노치를 펼친 동안 바뀐 곡은 알리지 않는다 (펼친 화면이 이미 새 곡을 보이고, 닫은 뒤 알림이 나오면 엇갈린다)
+        guard let np = nowPlaying, np.playing, canShowTrackPopup() else { return }
         center.post(NotchActivity(
             kind: .media, priority: ActivityPriority.media, presentation: .detail, duration: 2.2,
             symbol: "music.note", tint: accent, value: .waveform(true),

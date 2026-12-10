@@ -97,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hud.passToSystem = { [weak self] in self?.hub?.focusedDisplayHidden ?? false }
         hud.volumeToPopup = { [weak self] in self?.hub?.flashMediaVolume() ?? false }
+        media.canShowTrackPopup = { [weak self] in !(self?.hub?.anyExpanded ?? false) }
         LiquidHUD.shared.anchor = { [weak self] in
             guard let notch = self?.notch, let screen = notch.panel.screen else { return nil }
             return (screen, notch.vm.notchSize.height)
