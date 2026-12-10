@@ -362,6 +362,31 @@ final class ChatStore: ObservableObject {
         ChatKeychain.read(for: service)
     }
 
+    /// 첫 질문·답변이 끝나면 제목을 내용 요약으로 바꾼다 (Mac 안의 모델, ChatTitler). 직접 지은 이름은 건드리지 않는다.
+    /// 요약이 오는 사이 사용자가 이름을 바꾸거나 다른 채팅으로 옮겨도 그 채팅의 자동 제목일 때만 바꾼다.
+    private func summarizeTitleIfFirst() {
+        guard !named, entries.count == 2, entries[0].role == .user, entries[1].role == .assistant else { return }
+        let id = currentID, expected = title, question = entries[0].text, answer = entries[1].text
+        // 요약은 메인 스레드 밖(모델)에서 하고, 결과는 메인 스레드에서 반영한다
+        Task { @MainActor [weak self] in
+            guard let summary = await ChatTitler.summarize(question: question, answer: answer) else { return }
+            self?.applySummaryTitle(summary, id: id, expected: expected)
+        }
+    }
+
+    private func applySummaryTitle(_ summary: String, id: UUID, expected: String) {
+        guard summary != expected else { return }
+        if id == currentID {
+            guard !named, title == expected, !entries.isEmpty else { return }
+            title = summary
+            save()
+        } else if var record = Self.read(id), !record.named, record.title == expected {
+            record.title = summary
+            Self.write(record)
+            if let i = summaries.firstIndex(where: { $0.id == id }) { summaries[i].title = summary }
+        }
+    }
+
     private static func automaticTitle(_ question: String) -> String {
         let line = question.split(whereSeparator: \.isNewline).first.map(String.init) ?? question
         return String(line.prefix(30))
@@ -401,6 +426,7 @@ final class ChatStore: ObservableObject {
             keepAnswer()
             save()
             finished(nil)
+            summarizeTitleIfFirst()
         case .failed(let failure):
             fail(failure)
         }
@@ -630,6 +656,12 @@ final class ChatStore: ObservableObject {
             summaries.removeAll { $0.id == currentID }
             summaries.insert(ChatSummary(id: currentID, title: title, updated: now), at: 0)
         }
+    }
+
+    /// 지금 열려 있지 않은 채팅의 파일을 고쳐 쓴다 (권한 600 유지)
+    private static func write(_ record: ChatRecord) {
+        guard let data = try? JSONEncoder().encode(record), (try? data.write(to: file(record.id), options: .atomic)) != nil else { return }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file(record.id).path)
     }
 
     private static func read(_ id: UUID) -> ChatRecord? {

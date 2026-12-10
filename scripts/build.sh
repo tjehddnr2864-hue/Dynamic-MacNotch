@@ -31,6 +31,8 @@ SWIFT_FLAGS=(
   # 빌드한 컴퓨터의 경로(/Users/...)가 실행 파일에 남지 않게 한다 / keep local paths out of the binary
   -Xswiftc -file-prefix-map -Xswiftc "$PWD=."
   -Xswiftc -debug-prefix-map -Xswiftc "$PWD=."
+  # 채팅 제목 요약(Apple Intelligence, macOS 26+)은 없는 macOS에서도 앱이 뜨게 약하게 연결한다 / weak-link so macOS 14–15 still launch
+  -Xlinker -weak_framework -Xlinker FoundationModels
 )
 [ "$DEV" = 1 ] && SWIFT_FLAGS+=(-Xswiftc -DDEV)
 scripts/check-settings-ui.sh   # 설정 화면 규칙 / settings screen rules
