@@ -55,6 +55,8 @@ struct HomePager: View {
             if let pages { pages.chat } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
         case .resource:
             if let pages { pages.resource } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
+        case .translate:
+            if let pages { pages.translate } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
         }
     }
 }
@@ -68,6 +70,7 @@ struct HomePages {
     var tray: AnyView
     var chat: AnyView
     var resource: AnyView
+    var translate: AnyView
 }
 
 /// 상시 표시 항목 팝업의 페이지 점 (홈 점과 같은 모양, 우선순위 순)

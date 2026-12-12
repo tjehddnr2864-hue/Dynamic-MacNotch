@@ -34,6 +34,7 @@ TrayProbe.runIfRequested()
 AgentProbe.runIfRequested()
 MonitorProbe.runIfRequested()
 ChatTitleProbe.runIfRequested()
+TranslateProbe.runIfRequested()
 #endif
 
 // 이 빌드에 없는 점검 명령이면 앱을 켜지 않고 끝낸다 (설치된 앱과 겹쳐 개발 빌드가 노치 앱으로 떠 있게 되는 일을 막음)

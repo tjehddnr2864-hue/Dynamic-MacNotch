@@ -109,9 +109,9 @@ enum SettingsProbe {
         check(AppSettings.fixedHomeOrder([]) == home, "home order: empty → default")
         check(AppSettings.fixedHomeOrder(home) == home, "home order: default stays")
         check(AppSettings.fixedHomeOrder(["memo", "usage", "camera", "timer", "calendar", "tray", "chat"])
-              == ["memo", "usage", "resource", "camera", "timer", "calendar", "tray", "chat"], "home order: resource goes right after usage")
+              == ["memo", "usage", "resource", "camera", "timer", "calendar", "tray", "chat", "translate"], "home order: resource goes right after usage")
         check(AppSettings.fixedHomeOrder(["tray", "resource", "gone", "camera"])
-              == ["tray", "chat", "resource", "memo", "calendar", "camera", "timer", "usage"], "home order: keeps saved order, drops unknown, adds each new item after its neighbor")
+              == ["tray", "chat", "translate", "resource", "memo", "calendar", "camera", "timer", "usage"], "home order: keeps saved order, drops unknown, adds each new item after its neighbor")
         check(AppSettings.fixedPersistentOrder([]) == live, "live order: empty → default")
         check(AppSettings.fixedPersistentOrder(["media", "aiUsage", "battery"]).first == "call", "live order: call goes first")
         let fixedLive = AppSettings.fixedPersistentOrder(["call", "battery", "aiUsage", "media"])
@@ -150,7 +150,7 @@ enum SettingsProbe {
             "recording": "record.circle", "battery": "battery.75percent", "hud": "speaker.wave.2", "lock": "lock",
             "calendar": "calendar", "aiUsage": "gauge.medium", "chat": "bubble.left.and.text.bubble.right", "agent": "terminal",
             "preview": "play.rectangle", "permissions": "hand.raised", "about": "info.circle",
-            "notchControls": "hand.tap",
+            "notchControls": "hand.tap", "translate": "translate",
         ]
         for page in SettingsPage.allCases {
             check(frozenSymbols[page.rawValue] == page.symbol, "settings page icon unchanged: \(page.rawValue)")

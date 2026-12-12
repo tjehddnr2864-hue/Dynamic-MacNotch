@@ -75,6 +75,26 @@ extension AppDelegate {
             case "saveron": self.lockScreen?.setScreenSaver(active: true)    // 개발용: 화면 보호기 시작/끝 흉내
             case "saveroff": self.lockScreen?.setScreenSaver(active: false)
             case "memolist": self.memo.toggleList()   // 개발용: 메모 목록 열기/닫기
+            // 개발용 번역: transin:<글>, trans(번역), transnew, translist, transswap, transsrc:/transtgt:<코드>, transstate
+            case let c where c.hasPrefix("transin:"): self.translate.setInput(String(c.dropFirst(8)).replacingOccurrences(of: "\\n", with: "\n"))
+            case "trans": self.translate.translate()
+            case "transnew": self.translate.startNew()
+            case "translist": self.translate.toggleList()
+            case "transswap": self.translate.swap()
+            case "transsugg": self.translate.acceptSuggestion()
+            case let c where c.hasPrefix("transsrc:"): self.translate.setSource(String(c.dropFirst(9)))
+            case let c where c.hasPrefix("transtgt:"): self.translate.setTarget(String(c.dropFirst(9)))
+            case let c where c.hasPrefix("transcopy:"): TranslateStore.copy(c.hasSuffix("out") ? self.translate.output : self.translate.input)
+            case "transstatus":
+                Task {
+                    var lines: [String] = []
+                    for (a, b) in [("ko", "en"), ("en", "ko"), ("ko", "ja"), ("en-US", "ko-KR")] {
+                        lines.append("\(a)>\(b) \(await TranslateLanguages.status(from: a, to: b))")
+                    }
+                    try? lines.joined(separator: "\n").write(toFile: NSTemporaryDirectory() + "dmn-translate-status.txt", atomically: true, encoding: .utf8)
+                }
+            case "transstate":
+                try? (self.translate.debugState + "\n").write(toFile: NSTemporaryDirectory() + "dmn-translate.txt", atomically: true, encoding: .utf8)
             case let c where c.hasPrefix("devclick:"):   // 개발용: 노치 창에 클릭 보내기 (화면 좌표, 왼쪽 위 기준 "x,y")
                 let xy = c.dropFirst(9).split(separator: ",").compactMap { Double($0) }
                 if xy.count == 2, let panel = self.notch?.panel, let screen = panel.screen {

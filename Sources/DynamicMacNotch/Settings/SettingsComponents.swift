@@ -225,6 +225,8 @@ enum Choices {
     static let calendarAlert: [Double] = [5, 10, 15]
     /// 트레이 자동 정리(분): 5분 ~ 1주
     static let trayCleanup: [Double] = [5, 10, 30, 60, 1440, 10080]
+    /// 번역 자동 삭제(분). 0(즉시)은 ValueMenu의 zero로
+    static let translateDelete: [Double] = [1, 5, 10, 30]
 }
 
 /// 값의 표시 형식. 페이지마다 따로 만들지 않는다.
@@ -266,6 +268,7 @@ extension TrayMode: SettingOption {}
 extension FileDragPage: SettingOption {}
 extension AlertScope: SettingOption {}
 extension ChatReopen: SettingOption {}
+extension TranslateReopen: SettingOption {}
 extension UsageStyle: SettingOption {}
 extension MediaSource: SettingOption {}
 extension YouTubeScope: SettingOption {}

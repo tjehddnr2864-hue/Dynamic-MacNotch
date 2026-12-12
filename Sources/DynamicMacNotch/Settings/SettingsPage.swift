@@ -8,7 +8,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case network, bluetooth, call, airdrop
     case media, screenshot, recording, download
     case battery, focus, hud, lock, calendar
-    case aiUsage, chat, agent
+    case aiUsage, chat, translate, agent
     case preview, about
 
     var id: String { rawValue }
@@ -37,6 +37,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .calendar: return T("일정", "Calendar")
         case .aiUsage: return T("실시간 모니터링", "Live Monitoring")
         case .chat: return T("AI 채팅", "AI Chat")
+        case .translate: return T("번역", "Translate")
         case .agent: return T("코딩 에이전트", "Coding Agents")
         case .preview: return T("미리보기", "Preview")
         case .permissions: return T("권한 관리", "Permissions")
@@ -68,6 +69,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .calendar: return T("오늘 일정과 다가오는 일정 알림", "Today's events and upcoming event alerts")
         case .aiUsage: return T("AI 사용량 한도와 이 Mac의 자원", "AI usage limits and this Mac's resources")
         case .chat: return T("노치에서 바로 묻는 AI 채팅", "Ask AI right from the notch")
+        case .translate: return T("Mac 안에서 하는 번역과 저장 방식", "On-device translation and how it's kept")
         case .agent: return T("Claude Code·Codex·Antigravity 작업 표시·질문·완료 알림", "Activity, questions and finished alerts from Claude Code, Codex and Antigravity")
         case .preview: return T("모든 알림을 노치에 띄워 보기", "Try every alert in the notch")
         case .about: return T("버전과 정보", "Version and info")
@@ -96,6 +98,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .calendar: return "calendar"
         case .aiUsage: return "gauge.medium"
         case .chat: return "bubble.left.and.text.bubble.right"
+        case .translate: return "translate"   // 2026-12 새 페이지
         case .agent: return "terminal"
         case .preview: return "play.rectangle"
         case .permissions: return "hand.raised"
@@ -129,7 +132,7 @@ enum SettingsGroup: String, CaseIterable, Identifiable {
         case .connection: return [.network, .bluetooth, .call, .airdrop]
         case .media: return [.media, .screenshot, .recording, .download]
         case .system: return [.battery, .focus, .hud, .lock, .calendar]
-        case .ai: return [.aiUsage, .chat, .agent]
+        case .ai: return [.aiUsage, .chat, .translate, .agent]
         case .more: return [.preview, .about]
         }
     }

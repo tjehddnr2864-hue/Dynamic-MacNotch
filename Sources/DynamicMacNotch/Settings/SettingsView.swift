@@ -100,6 +100,7 @@ struct SettingsView: View {
         case .calendar: CalendarSettingsPage()
         case .aiUsage: MonitoringSettingsPage()
         case .chat: ChatSettingsPage(settings: settings)
+        case .translate: TranslateSettingsPage(settings: settings)
         case .agent: AgentSettingsPage()
         case .preview: PreviewSettingsPage()
         case .about: AboutSettingsPage()

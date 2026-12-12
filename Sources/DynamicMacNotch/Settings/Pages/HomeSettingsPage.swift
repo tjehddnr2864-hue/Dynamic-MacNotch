@@ -10,7 +10,7 @@ struct HomeSettingsPage: View {
                             footer: T("노치를 길게 누르면 열립니다. 끈 기능은 동작하지 않습니다.", "Long-press the notch to open Home. Features that are off don't run."), more: T("위에서부터 홈 페이지 순서입니다. 끈 기능은 노치에서 사라지고 백그라운드에서도 동작하지 않습니다. 에어드랍·트레이의 '홈에서 가림'은 페이지만 숨기고 파일을 노치로 끌어오면 그대로 동작하며, '끄기'는 파일을 끌어와도 동작하지 않습니다.",
                                       "Top to bottom is the Home page order. A feature that's off disappears from the notch and stops running in the background. For AirDrop & Tray, Hide in Home only removes the page, so dragging files to the notch still works, while Off ignores dragged files too.")) {
                 ReorderList(items: settings.homeOrder, onCommit: { settings.homeOrder = $0 }) { key, index in
-                    if let option = HomeOption(key: key) { row(option, index: index) }
+                    if let option = HomeOption(key: key), option != .translate || TranslateLanguages.isAvailable { row(option, index: index) }
                 }
             }
             SettingsSection(T("카메라", "Camera"), disabled: !settings.isHomeFeatureOn("camera"), disabledNote: T("홈 페이지에서 카메라를 켜면 바꿀 수 있습니다.", "Turn on Camera in Home Pages to change this.")) {

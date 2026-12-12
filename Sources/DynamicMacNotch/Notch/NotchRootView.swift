@@ -13,6 +13,7 @@ struct NotchFeatures {
     let usage: UsageStore
     let memo: MemoStore
     let chat: ChatStore
+    let translate: TranslateStore
 }
 
 struct NotchRootView: View {
@@ -183,7 +184,9 @@ struct ExpandedView: View {
                                    setInputExtra: { vm.shared.chatInputExtra = $0 },
                                    fileDragging: vm.isFileDragging,
                                    onFilesDropped: { vm.endFileDrag(dropped: true) })),
-            resource: AnyView(ResourcePage())
+            resource: AnyView(ResourcePage()),
+            translate: AnyView(TranslatePage(store: features.translate,
+                                             active: vm.state == .expanded && vm.expandedPage == .home && vm.homeOption == .translate))
         )
     }
 

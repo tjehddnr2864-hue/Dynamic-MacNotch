@@ -100,7 +100,7 @@ final class AppSettings: ObservableObject {
     @Setting("homeOrder", default: AppSettings.defaultHomeOrder, sanitize: AppSettings.fixedHomeOrder) var homeOrder: [String]
     @Setting("homeDisabled", default: []) var homeDisabled: [String]
     @Setting("trayMode", default: TrayMode.on) var trayMode: TrayMode
-    static let defaultHomeOrder = ["camera", "timer", "usage", "resource", "memo", "calendar", "tray", "chat"]
+    static let defaultHomeOrder = ["camera", "timer", "usage", "resource", "memo", "calendar", "tray", "chat", "translate"]
 
     static func fixedHomeOrder(_ saved: [String]) -> [String] {
         withNewItems(saved, defaults: defaultHomeOrder)
@@ -110,6 +110,7 @@ final class AppSettings: ObservableObject {
         switch key {
         case "tray": return trayMode != .off
         case "chat": return chatEnabled
+        case "translate": return translateEnabled && TranslateLanguages.isAvailable
         default: return !homeDisabled.contains(key)
         }
     }
@@ -128,6 +129,8 @@ final class AppSettings: ObservableObject {
         }
         if key == "chat" {
             chatEnabled = on
+        } else if key == "translate" {
+            translateEnabled = on
         } else {
             homeDisabled = homeDisabled.filter { $0 != key } + (on ? [] : [key])
         }
@@ -393,6 +396,20 @@ final class AppSettings: ObservableObject {
         if let choice, sides[other] == choice { sides[other] = nil }
         aiUsageSides = sides
     }
+
+    // MARK: - 번역
+
+    /// 노치 홈의 번역 페이지 (macOS 15 이상, 기본 꺼짐)
+    @Setting("translateEnabled", default: false) var translateEnabled: Bool
+    @Setting("translateReopen", default: TranslateReopen.last) var translateReopen: TranslateReopen
+    /// 번역할 때마다 목록에 저장
+    @Setting("translateAutoSave", default: false) var translateAutoSave: Bool
+    /// ＋새 번역을 누르면 지금 번역을 저장하지 않고 버린다
+    @Setting("translateDiscardOnNew", default: false) var translateDiscardOnNew: Bool
+    /// 저장하지 않고, 페이지를 닫은 뒤 정한 시간이 지나면 비운다
+    @Setting("translateAutoDelete", default: false) var translateAutoDelete: Bool
+    /// 자동 삭제까지(분), 0 = 즉시
+    @Setting("translateDeleteAfter", default: 5.0, sanitize: { max(0, min(30, $0)) }) var translateDeleteAfter: Double
 
     // MARK: - AI 채팅
 

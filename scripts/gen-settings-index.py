@@ -64,7 +64,7 @@ ROW = re.compile(
 FIXED = re.compile(r'\b(AlertStylePicker|AlertDurationMenu|ProgressStylePicker)\((?:title:\s*' + T + r'\s*,\s*)?selection:\s*\$settings\.(\w+)')
 SECTION = re.compile(r'SettingsSection\(\s*(?:SectionTitle\.(\w+)|' + T + r')')
 KEY = re.compile(r'\$settings\.(\w+)|[^.\w]settings\.(\w+)(?:\[[^\]]*\])?\s*=[^=]|key:\s*"(\w+)"')
-HOME_KEY = {"chat": "chatEnabled", "usage": "monitorContent", "resource": "monitorContent"}   # HomePageToggle(key:)이 바꾸는 설정
+HOME_KEY = {"chat": "chatEnabled", "translate": "translateEnabled", "usage": "monitorContent", "resource": "monitorContent"}   # HomePageToggle(key:)이 바꾸는 설정
 
 
 def clean(s):

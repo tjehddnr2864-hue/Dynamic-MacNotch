@@ -23,7 +23,7 @@ extension DisplayNotchState {
             switch expandedPage {
             case .home:
                 if homeOption == .usage { return usageSize }
-                if homeOption == .memo { return usageFullSize }   // 메모는 서비스 세 줄일 때의 크기
+                if homeOption == .memo || homeOption == .translate { return usageFullSize }   // 메모는 서비스 세 줄일 때의 크기
                 if homeOption == .resource { return resourceSize }
                 if homeOption == .chat { return shared.chatLarge ? chatSize : chatCompactSize }
                 return homeOption == .camera && cameraOn ? cameraSize : expandedBaseSize

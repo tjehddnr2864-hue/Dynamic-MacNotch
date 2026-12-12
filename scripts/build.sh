@@ -33,6 +33,9 @@ SWIFT_FLAGS=(
   -Xswiftc -debug-prefix-map -Xswiftc "$PWD=."
   # 채팅 제목 요약(Apple Intelligence, macOS 26+)은 없는 macOS에서도 앱이 뜨게 약하게 연결한다 / weak-link so macOS 14–15 still launch
   -Xlinker -weak_framework -Xlinker FoundationModels
+  # 번역(Translation, macOS 15+)도 같은 이유로 / translation needs macOS 15+
+  -Xlinker -weak_framework -Xlinker Translation
+  -Xlinker -weak_framework -Xlinker _Translation_SwiftUI
 )
 [ "$DEV" = 1 ] && SWIFT_FLAGS+=(-Xswiftc -DDEV)
 scripts/check-settings-ui.sh   # 설정 화면 규칙 / settings screen rules
@@ -53,9 +56,19 @@ cp -R Resources/en.lproj Resources/ko.lproj "$APP/Contents/Resources/"
 clang -dynamiclib -fobjc-arc -O2 -arch arm64 -mmacosx-version-min="$MIN_OS" -framework Foundation \
   -o "$APP/Contents/Resources/libMRAdapter.dylib" Sources/MediaRemoteAdapter/adapter.m
 cp Sources/MediaRemoteAdapter/run.pl "$APP/Contents/Resources/mr_run.pl"
+# 번역 도우미: 본 앱 실행 파일은 SDK 14로 표시되어 macOS 번역이 동작하지 않으므로, 번역만 지금 SDK로 빌드한 도우미가 맡는다 (macOS 15+)
+# Translation helper: the main binary is stamped SDK 14, which makes macOS Translation refuse to run, so a helper built with the current SDK does it
+mkdir -p "$APP/Contents/Helpers"
+swiftc -O -target arm64-apple-macos15.0 -file-prefix-map "$PWD=." -debug-prefix-map "$PWD=." \
+  -o "$APP/Contents/Helpers/dmn-translate" Sources/TranslateHelper/main.swift
+strip -x "$APP/Contents/Helpers/dmn-translate"
+codesign --force --sign - --identifier "$BUNDLE_ID.translate" "$APP/Contents/Helpers/dmn-translate"   # strip 뒤 다시 서명 / re-sign after strip
 # 지정 요구사항을 번들 ID로 고정해, 업데이트해도 macOS 권한(TCC)이 유지되게 한다.
 # Pin the designated requirement to the bundle ID so permissions survive updates.
-codesign --force --deep --sign - \
+# 안에 든 코드(어댑터·번역 도우미)를 먼저 서명하고 번들을 서명한다. --deep는 번역 도우미를 다시 서명해 검증이 깨진다.
+# Sign nested code first, then the bundle; --deep re-signs the helper and breaks verification.
+codesign --force --sign - "$APP/Contents/Resources/libMRAdapter.dylib"
+codesign --force --sign - \
   --requirements "=designated => identifier \"$BUNDLE_ID\"" "$APP"
 codesign --verify --deep --strict "$APP"
 echo "빌드 완료 / built: $APP"

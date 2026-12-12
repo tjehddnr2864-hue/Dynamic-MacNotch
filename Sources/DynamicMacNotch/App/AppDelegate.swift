@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var calendar = CalendarController(center: center)
     let memo = MemoStore()
     let chat = ChatStore()
+    let translate = TranslateStore()
     lazy var featurePreview = FeaturePreview(
         center: center, battery: battery, media: media, call: call, focus: focus, timer: timer, screenshot: screenshot,
         lockScreen: { [weak self] in self?.lockScreen })
@@ -84,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func makeHub() {
         let features = NotchFeatures(media: media, screenshot: screenshot, recording: recording, tray: tray, calendar: calendar,
-                                     call: call, usage: usage, memo: memo, chat: chat)
+                                     call: call, usage: usage, memo: memo, chat: chat, translate: translate)
         let shared = SharedNotchState()
         LiquidHUD.shared.onActiveChange = { active in
             withAnimation(active ? .spring(response: 0.18, dampingFraction: 0.9) : .spring(response: 0.3, dampingFraction: 0.8)) {
@@ -277,6 +278,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             case "restart": self.restart()
             case "chatscleared": self.chat.storedChatsCleared()   // 파일이 실제로 지워졌을 때만 메모리에서 지운다
+            case "translationscleared": self.translate.storedCleared()
             default:
                 #if DEV
                 self.handleDevCommand(command)

@@ -147,6 +147,13 @@ enum ChatReopen: String, CaseIterable, Identifiable {
     var label: String { self == .lastAnswer ? T("마지막 답변", "Last Answer") : T("처음 화면", "New Chat Screen") }
 }
 
+/// 번역 페이지로 돌아왔을 때: 마지막 번역 / 새 번역
+enum TranslateReopen: String, CaseIterable, Identifiable {
+    case last, fresh
+    var id: String { rawValue }
+    var label: String { self == .last ? T("마지막 번역", "Last Translation") : T("새 번역", "New Translation") }
+}
+
 /// AI 사용량 표시 형태
 enum UsageStyle: String, CaseIterable, Identifiable {
     case text, ring

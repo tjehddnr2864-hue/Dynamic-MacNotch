@@ -76,7 +76,7 @@ When two compact alerts follow each other, the notch briefly tucks in and comes 
 | **Right-click** the notch | Menu: Open Home, Hide Content (same as swiping up with two fingers; Show Content brings it back), Settings, Permissions, Preview alerts, Restart, Quit |
 | **Hover** | Optional: grow slightly, or open on hover (Settings → Notch Controls) |
 
-### Home (8 pages)
+### Home (9 pages)
 Reorder the pages or turn features off in **Settings → Home Features**. A feature that's off disappears from the notch and stops running in the background. AirDrop & Tray can also be hidden from Home while dragging files to the notch still works.
 
 1. **Camera** — a mirror using your FaceTime camera. It stays off until you click it; when it turns on, the notch grows for a bigger picture, and it shrinks back when you turn it off, close the notch or change pages. Choose the camera (built-in, a connected camera, or a nearby iPhone through Continuity Camera) in Settings → Home Features, or with the switch button at the top left of the camera view.
@@ -92,6 +92,7 @@ Reorder the pages or turn features off in **Settings → Home Features**. A feat
    - Tray files: click / ⌘-click / ⇧-click to select, drag across empty space to select with a rectangle, or use the arrow keys (⇧ extends, ⌘ adds the next file, ⇧⌘ extends to the end, ⌘A selects all), double-click to open, **drag them out** to attach anywhere (they leave the tray), right-click for Open / Show in Finder / AirDrop / Remove. `+` adds more, the trash button clears.
    - Options: keep copies in the tray, auto-clean after 5, 10 or 30 minutes, 1 hour, 1 day or 7 days.
 8. **AI Chat** (off by default; turn it on in Settings → AI Chat) — ask **Claude, GPT or Gemini** from the notch with **your own API key**. Meant for quick, light questions, not as a replacement for a full chat app. Usage is billed to your key by each company, separately from any subscription. Answers support Markdown, clickable links and LaTeX; you can copy them. Web search is used only when a question needs it. Chats are named and saved like memos, and you can write your own answer instructions. Attach **images (up to 4), a PDF (10 MB, 30 pages), text files (200 KB) or Word files** with the paperclip, ⌘V or drag and drop. Attachments are saved with the chat; on a follow-up a file is sent again only when your question points at it or the AI asks to read it, and each send uses tokens. Word files keep only their text. Answers are shaped for the notch: the conclusion comes first, tables are used only when you ask (up to 3 columns), and wider ones appear as lists. Dragging a file to the notch opens the screen chosen in Settings → General; with both AirDrop · Tray and AI Chat on, move the cursor to the vertical bar beside the notch while holding the file to switch between them.
+9. **Translate** (off by default, macOS 15 or later; turn it on in Settings → Translate) — translates on your Mac with **macOS's built-in translation**: no API key, no cost, and your text isn't sent anywhere. Type on the left and press **Translate (⌘↩)** to see the result on the right, where you can select and copy part of it but not edit it. Each box has a copy button. Choose languages at the top (the input side has **Detect Language**); the ⇄ button swaps only the two languages, not the text. If what you typed looks like a different language than the one you chose, **Change input to …** appears below. Up to 5,000 characters. A language must be downloaded once in System Settings → General → Language & Region → Translation Languages; **Download** in the notch opens it. Saving works like memos: by default **+ New Translation** saves the current one to the list (or discards it, if you choose), **Auto-save** saves every translation, and **Auto-delete** never saves and clears the screen right when the notch closes or 1–30 minutes later. Settings → Translate also chooses whether the page reopens on the last translation or a new one, and deletes all saved translations. Translation runs in a small helper process that starts when you open the page and quits 30 seconds after you leave it.
 
 ### Music
 - Works with **all apps** (Safari/YouTube, Chrome, Spotify, Apple Music, …) or only Apple Music / Spotify (Settings → Media).
@@ -160,7 +161,7 @@ The notch shrinks away while Mission Control is open so it doesn't cover the Spa
 - **Stop All Previews** ends everything at once. Each preview fully cleans up after itself (timers, fake items), so nothing keeps running.
 
 ### Settings window
-The sidebar groups the pages by what you want to do: **App** (General, Displays, Permissions), **Notch** (Notch Controls, Home Features, Priority), **Connections** (Network, Bluetooth, Calls, AirDrop & Tray), **Media & Capture** (Media, Screenshots, Screen Recording, Downloads), **System** (Battery, Focus, HUD, Lock Screen, Calendar), **AI** (Live Monitoring, AI Chat, Coding Agents) and **More** (Preview, About). Click a group name to fold it.
+The sidebar groups the pages by what you want to do: **App** (General, Displays, Permissions), **Notch** (Notch Controls, Home Features, Priority), **Connections** (Network, Bluetooth, Calls, AirDrop & Tray), **Media & Capture** (Media, Screenshots, Screen Recording, Downloads), **System** (Battery, Focus, HUD, Lock Screen, Calendar), **AI** (Live Monitoring, AI Chat, Translate, Coding Agents) and **More** (Preview, About). Click a group name to fold it.
 
 - **Search** at the top of the sidebar finds any setting in Korean or English, including similar words (volume finds 음량) and Korean initials (ㅇㄹ). Click a result, or press Return for the first one, to jump to that row; it's highlighted for a moment.
 - Each page starts with a header card, and each row has a short name with a one-line description below. Longer explanations open with **Details**, and a section you can't change yet says what to turn on.
@@ -180,11 +181,13 @@ Korean and English. Settings → General → Language (System default / 한국�
   - **VPN country** (only with the VPN live display on, off by default): while a VPN is connected, your public IP goes to [country.is](https://country.is) (or ipinfo.io if that fails) when the network changes and once a minute.
   - **AI Usage** (only for services you sign in to): reads your usage from claude.ai, chatgpt.com and gemini.google.com. Sign-in data stays in the app's own web storage.
   - **System Monitoring** is read from macOS on this Mac and never sent anywhere.
+  - **Translate** runs on this Mac with macOS's translation and sends your text nowhere. Language detection also runs on this Mac. Language downloads are handled by macOS in System Settings.
   - **Coding agents** (Claude Code, Codex, Antigravity; only after you press Connect) never use the network from this app. Their hooks run this app briefly on your Mac. Your request, the agent's current step and its questions travel through files in `~/Library/Application Support/Dynamic MacNotch/` (`agent-events`, `agent-ask`) that only your account can read; only an ID goes over the system notification, each file is deleted as soon as it's read, and leftovers are cleared on launch. Passwords and tokens inside commands are masked in the notch.
   - **YouTube as a media source** reads the window and tab titles of the browser that's playing, with Accessibility permission, to tell YouTube from YouTube Music; the playback bar on the page is read the same way when the browser gives no position. Nothing is stored or sent.
   - **AI Chat** (off by default, only when you ask something): your question, recent messages from that chat, your answer instructions and any files you attach go to the company you chose (Anthropic, OpenAI or Google), which handles them under its own policies. The clipboard, screen and files are never sent on their own, only what you attach yourself. Photos are reduced to 1568 pixels and lose location data first. Web search, used only when needed, runs through that company's search tool. Links open only when you click them.
-- Data is stored in `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch/` (tray, lyrics cache, agent hand-off files) and `~/Library/Application Support/DynamicMacNotch/` (memos, chats). Delete all three to reset. Screenshots you drag or AirDrop from the card are written to a temporary file that's deleted after 10 minutes, or when the app quits.
+- Data is stored in `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch/` (tray, lyrics cache, agent hand-off files) and `~/Library/Application Support/DynamicMacNotch/` (memos, chats, translations). Delete all three to reset. Screenshots you drag or AirDrop from the card are written to a temporary file that's deleted after 10 minutes, or when the app quits.
 - **AI Chat data:** API keys are stored in the macOS Keychain. Conversations and attachments are saved **unencrypted** in `~/Library/Application Support/DynamicMacNotch/Chats/`, readable only by your macOS account. Answer instructions are stored with the settings. Settings → AI Chat → **Clear Cache** deletes every saved conversation and attachment at once. While a file is being sent, its request body sits briefly in the app's temporary folder and is deleted right after.
+- **Translations** you save are kept **unencrypted** in `~/Library/Application Support/DynamicMacNotch/Translations/` (readable only by your account, at most 200). With Auto-delete on, nothing is written to disk. Settings → Translate → **Delete All** removes them.
 - **Keychain limit:** the app has an ad-hoc signature, so another app signed with the same bundle ID could read a saved key. Use a key with a spending limit, and delete it if you stop using AI Chat.
 
 ## Memory
@@ -290,7 +293,7 @@ scripts/build.sh --install --run  # install to /Applications
 | 노치 **우클릭** | 메뉴: 홈 열기, 콘텐츠 가리기(두 손가락 위로 쓸기와 같음, 콘텐츠 보이기로 되돌림), 설정, 권한 관리, 알림 미리보기, 다시 시작, 종료 |
 | **호버** | 선택: 살짝 커지기, 호버만으로 열기 (설정 → 노치 조작) |
 
-### 홈 (8페이지)
+### 홈 (9페이지)
 **설정 → 홈 기능**에서 페이지 순서를 바꾸거나 기능을 끌 수 있습니다. 끈 기능은 노치에서 사라지고 백그라운드에서도 동작하지 않습니다. 에어드랍·트레이는 홈에서만 가리고 파일을 노치로 끌어오면 동작하게 할 수도 있습니다.
 
 1. **카메라** — FaceTime 카메라로 보는 거울. 누르기 전까지 꺼져 있고, 켜면 노치가 더 커져 화면을 크게 보여 줍니다. 끄거나 노치를 닫거나 다른 페이지로 넘기면 다시 작아집니다. 쓸 카메라(내장, 연결된 카메라, 연속성 카메라로 근처 iPhone)는 설정 → 홈 기능에서, 또는 카메라 화면 왼쪽 위 전환 버튼으로 고릅니다.
@@ -306,6 +309,7 @@ scripts/build.sh --install --run  # install to /Applications
    - 트레이 파일: 클릭·⌘클릭·⇧클릭으로 선택, 빈 곳을 끌어 사각형으로 선택, 화살표 키로 선택(⇧ 범위, ⌘ 옆 파일 추가, ⇧⌘ 끝까지, ⌘A 전체), 더블클릭으로 열기, **끌어내서** 다른 앱에 첨부(트레이에서 빠짐), 우클릭으로 열기 / Finder에서 보기 / 에어드랍 / 빼기. `+`로 추가, 휴지통으로 비우기.
    - 옵션: 트레이에 복사본 보관, 5분·10분·30분·1시간·1일·7일 뒤 자동 정리.
 8. **AI 채팅**(기본 꺼짐, 설정 → AI 채팅에서 켭니다) — **내 API 키**로 노치에서 **Claude, GPT, Gemini**에게 묻습니다. **간단한 질문을 가볍게 쓰는 기능이며, 전용 채팅 앱을 대신하지는 않습니다.** 요금은 구독과 별도로 각 회사가 키 주인에게 청구합니다. 답변은 Markdown, 누를 수 있는 링크, LaTeX 수식을 지원하고 복사할 수 있습니다. 웹 검색은 필요한 질문에만 씁니다. 채팅은 메모처럼 이름을 붙여 저장되며, 답변 지침을 직접 적을 수 있습니다. 클립 버튼, ⌘V, 끌어놓기로 **이미지(4장), PDF(10MB·30쪽), 텍스트 파일(200KB), 워드 파일**을 첨부할 수 있습니다. 첨부 파일은 대화와 함께 저장되며, 후속 질문에서는 질문이 파일을 가리키거나 AI가 읽어야 한다고 판단할 때만 다시 보내며, 보낼 때마다 토큰을 씁니다. 워드 파일은 글자만 저장합니다. 답변은 노치에 맞게 결론부터 쓰고, 표는 요청할 때만(3열 이하) 쓰며 더 넓은 표는 목록으로 보여 줍니다. 파일을 노치로 끌어오면 설정 → 일반에서 고른 화면이 열리고, 에어드랍·트레이와 AI 채팅이 모두 켜져 있으면 파일을 든 채 노치 옆 세로 막대로 커서를 옮겨 두 화면을 오갈 수 있습니다.
+9. **번역**(기본 꺼짐, macOS 15 이상, 설정 → 번역에서 켭니다) — **macOS 기본 번역 기능**으로 이 Mac 안에서 번역합니다. API 키와 요금이 없고 글을 밖으로 보내지 않습니다. 왼쪽에 쓰고 **번역(⌘↩)**을 누르면 오른쪽에 번역이 나오며, 오른쪽 글은 고칠 수 없고 드래그해 고른 부분만 ⌘C·우클릭으로 복사할 수 있습니다. 칸마다 복사 버튼이 있습니다. 위에서 언어를 고르고(입력 쪽에 **언어 감지**), 가운데 ⇄는 두 언어만 맞바꾸며 글은 그대로 둡니다. 고른 입력 언어와 실제 글의 언어가 다르면 아래에 **입력 언어 바꾸기: ○○**가 뜹니다. 5,000자까지 번역합니다. 처음 쓰는 언어는 시스템 설정 → 일반 → 언어 및 지역 → 번역 언어에서 한 번 내려받으며, 노치의 **언어 내려받기**가 그곳을 엽니다. 저장은 메모처럼 합니다. 기본은 **+새 번역**을 누를 때 지금 번역을 목록에 저장하고(설정에서 버리게 할 수 있음), **자동 저장**은 번역할 때마다 저장하며, **자동 삭제**는 저장하지 않고 노치를 닫은 즉시 또는 1~30분 뒤 화면을 비웁니다. 설정 → 번역에서 다시 열 때 마지막 번역/새 번역을 고르고 저장된 번역을 모두 지울 수 있습니다. 번역은 페이지를 열 때 뜨고 나간 뒤 30초가 지나면 끝나는 작은 도우미 프로세스가 합니다.
 
 ### 음악
 - **모든 앱**(Safari·유튜브, Chrome, Spotify, Apple Music 등) 또는 Apple Music / Spotify만 (설정 → 미디어).
@@ -374,7 +378,7 @@ Mission Control이 열려 있는 동안 노치가 Spaces 막대를 가리지 않
 - **모든 미리보기 중지**로 한 번에 끝낼 수 있습니다. 미리보기는 끝나면 타이머·가짜 항목을 모두 정리해 계속 실행되는 것이 남지 않습니다.
 
 ### 설정 창
-사이드바는 하고 싶은 일에 따라 묶여 있습니다: **앱**(일반, 디스플레이, 권한 관리), **노치**(노치 조작, 홈 기능, 우선순위), **연결**(네트워크, 블루투스, 통화, 에어드랍·트레이), **미디어·캡처**(미디어, 스크린샷, 화면 녹화, 다운로드), **시스템**(배터리, 집중 모드, HUD, 잠금화면, 일정), **AI**(실시간 모니터링, AI 채팅, 코딩 에이전트), **기타**(미리보기, 정보). 묶음 이름을 누르면 접힙니다.
+사이드바는 하고 싶은 일에 따라 묶여 있습니다: **앱**(일반, 디스플레이, 권한 관리), **노치**(노치 조작, 홈 기능, 우선순위), **연결**(네트워크, 블루투스, 통화, 에어드랍·트레이), **미디어·캡처**(미디어, 스크린샷, 화면 녹화, 다운로드), **시스템**(배터리, 집중 모드, HUD, 잠금화면, 일정), **AI**(실시간 모니터링, AI 채팅, 번역, 코딩 에이전트), **기타**(미리보기, 정보). 묶음 이름을 누르면 접힙니다.
 
 - 사이드바 맨 위 **검색**으로 모든 설정을 한국어·영어로 찾습니다. 비슷한 말(볼륨 → 음량)과 초성(ㅇㄹ)으로도 찾을 수 있습니다. 결과를 누르거나 Return을 누르면 그 줄로 가서 잠깐 강조합니다.
 - 페이지 맨 위에는 머리 카드가 있고, 각 줄은 짧은 이름과 그 아래 한 줄 설명으로 되어 있습니다. 긴 설명은 **자세히**로 펼치고, 지금 바꿀 수 없는 구역에는 무엇을 켜야 하는지 보여 줍니다.
@@ -394,11 +398,13 @@ Mission Control이 열려 있는 동안 노치가 Spaces 막대를 가리지 않
   - **VPN 국가**(VPN 상시 표시를 켰을 때만, 기본 꺼짐): VPN이 연결된 동안, 네트워크가 바뀔 때와 1분마다 공인 IP를 [country.is](https://country.is)(실패 시 ipinfo.io)로 보냅니다.
   - **AI 사용량**(로그인한 서비스만): claude.ai, chatgpt.com, gemini.google.com에서 사용량을 읽습니다. 로그인 정보는 앱 전용 웹 저장소에만 남습니다.
   - **시스템 모니터링**은 이 Mac의 macOS에서 읽으며 어디로도 보내지 않습니다.
+  - **번역**은 macOS 번역 기능으로 이 Mac 안에서 하며 글을 어디로도 보내지 않습니다. 언어 감지도 이 Mac 안에서 합니다. 언어 내려받기는 시스템 설정에서 macOS가 합니다.
   - **코딩 에이전트**(Claude Code·Codex·Antigravity, '연결'을 누른 뒤에만)는 이 앱에서 네트워크를 쓰지 않습니다. 에이전트의 훅이 이 Mac에서 이 앱을 잠깐 실행합니다. 요청 내용, 지금 하는 작업, 질문은 내 계정만 읽을 수 있는 `~/Library/Application Support/Dynamic MacNotch/`의 파일(`agent-events`, `agent-ask`)로 오가고, 시스템 알림에는 id만 실립니다. 파일은 읽자마자 지우고, 남은 것은 앱을 켤 때 지웁니다. 명령 안의 비밀번호·토큰은 노치에서 가려 보입니다.
   - **재생 소스 YouTube**는 YouTube와 YouTube Music을 구분하려고 손쉬운 사용 권한으로 재생 중인 브라우저의 창·탭 제목을 읽고, 브라우저가 재생 위치를 알려 주지 않으면 같은 방법으로 페이지의 재생 막대를 읽습니다. 저장하거나 보내지 않습니다.
   - **AI 채팅**(기본 꺼짐, 질문할 때만): 질문, 그 채팅의 최근 대화, 답변 지침, 내가 첨부한 파일을 내가 고른 회사(Anthropic, OpenAI, Google)로 보내며, 전송된 내용은 각 회사의 정책을 따릅니다. 클립보드·화면·파일을 앱이 알아서 보내지 않고, 직접 첨부한 것만 보냅니다. 사진은 긴 변 1568픽셀로 줄이고 위치 정보를 지운 뒤 보냅니다. 웹 검색은 필요할 때만 그 회사의 검색 도구로 합니다. 링크는 누를 때만 열립니다.
-- 저장 위치: `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch/`(트레이, 가사 캐시, 에이전트 전달 파일), `~/Library/Application Support/DynamicMacNotch/`(메모, 채팅). 셋 다 지우면 초기화됩니다. 스크린샷 카드에서 끌거나 에어드랍한 스크린샷은 임시 파일로 만들었다가 10분 뒤나 앱을 끌 때 지웁니다.
+- 저장 위치: `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch/`(트레이, 가사 캐시, 에이전트 전달 파일), `~/Library/Application Support/DynamicMacNotch/`(메모, 채팅, 번역). 셋 다 지우면 초기화됩니다. 스크린샷 카드에서 끌거나 에어드랍한 스크린샷은 임시 파일로 만들었다가 10분 뒤나 앱을 끌 때 지웁니다.
 - **AI 채팅 데이터:** API 키는 macOS 키체인에 저장합니다. 대화 내용과 첨부 파일은 `~/Library/Application Support/DynamicMacNotch/Chats/`에 **암호화 없이** 저장되며 내 macOS 계정만 읽을 수 있습니다. 답변 지침은 설정과 함께 저장됩니다. 설정 → AI 채팅 → **캐시 비우기**로 저장된 대화와 첨부 파일을 한 번에 지울 수 있습니다. 파일을 보내는 동안에는 요청 본문이 앱의 임시 폴더에 잠깐 있었다가 바로 지워집니다.
+- **저장한 번역**은 `~/Library/Application Support/DynamicMacNotch/Translations/`에 **암호화 없이** 저장되며(내 계정만 읽음, 최대 200개), 자동 삭제 중에는 디스크에 쓰지 않습니다. 설정 → 번역 → **모두 삭제**로 지웁니다.
 - **키체인 한계:** 앱이 임시(ad-hoc) 서명이라, 같은 번들 ID로 서명한 다른 앱이 저장된 키를 읽을 수 있습니다. 사용 한도를 정한 키를 쓰고, AI 채팅을 그만 쓰면 키를 지워 주세요.
 
 ## 메모리
