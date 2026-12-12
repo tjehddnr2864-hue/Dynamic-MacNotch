@@ -96,7 +96,7 @@ extension AppDelegate {
             case "transstate":
                 try? (self.translate.debugState + "\n").write(toFile: NSTemporaryDirectory() + "dmn-translate.txt", atomically: true, encoding: .utf8)
             case let c where c.hasPrefix("devclick:"):   // 개발용: 노치 창에 클릭 보내기 (화면 좌표, 왼쪽 위 기준 "x,y")
-                let xy = c.dropFirst(9).split(separator: ",").compactMap { Double($0) }
+                let xy = c.dropFirst(9).split(whereSeparator: { $0 == "," || $0 == "/" }).compactMap { Double($0) }
                 if xy.count == 2, let panel = self.notch?.panel, let screen = panel.screen {
                     panel.ignoresMouseEvents = false   // 실제 커서가 노치 위에 없어도 받도록
                     let p = NSPoint(x: xy[0] - panel.frame.minX, y: screen.frame.maxY - xy[1] - panel.frame.minY)
@@ -130,6 +130,20 @@ extension AppDelegate {
                         cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
                         cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
                         cg.setDoubleValueField(.scrollWheelEventPointDeltaAxis2, value: delta)
+                        if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
+                    }
+                }
+            case let c where c.hasPrefix("devswipev:"):   // 개발용: 두 손가락 세로 스크롤 (devswipev:손가락 위로 양수/x/y 화면 좌표·왼쪽 위 기준. send가 쉼표를 나누므로 /)
+                let v = c.dropFirst(10).split(separator: "/").compactMap { Double($0) }
+                if v.count == 3, let panel = self.notch?.panel {
+                    // 만든 이벤트는 '자연스러운 스크롤'이 아니므로 손가락 위로 = deltaY 양수
+                    let steps: [(Int64, Double)] = [(1, 0)] + Array(repeating: (2, v[0] / 6), count: 6) + [(4, 0)]
+                    for (phase, delta) in steps {
+                        guard let cg = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(delta), wheel2: 0, wheel3: 0) else { continue }
+                        cg.location = CGPoint(x: v[1], y: v[2])
+                        cg.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+                        cg.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+                        cg.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: delta)
                         if let e = NSEvent(cgEvent: cg) { panel.sendEvent(e) }
                     }
                 }

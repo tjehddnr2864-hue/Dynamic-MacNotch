@@ -532,8 +532,9 @@ final class DisplayNotch: NotchGestureDelegate {
             let contentDX = natural ? scrollAccum.width : -scrollAccum.width
             if abs(scrollAccum.height) > abs(scrollAccum.width) {
                 vm.cancelDrag()
-                // 두 손가락으로 위로 쓸어 올림 → 닫기 (메모 본문처럼 포인터 아래 내용이 스크롤되는 중이면 스크롤로 본다)
-                if fingerUp > 40, !isOverScrollableContent(event) { collapse() }
+                // 두 손가락으로 위로 쓸어 올림 → 닫기 (메모 본문처럼 포인터 아래 내용이 스크롤되는 중이면 스크롤로 본다).
+                // 글을 입력하는 중(메모·AI 채팅·번역·타이머 칸에 커서)에는 닫지 않는다: 스크롤하려다 포인터가 칸 밖에 있으면 노치가 닫혀 버린다.
+                if fingerUp > 40, !isOverScrollableContent(event), !isEditingText { collapse() }
             } else if abs(contentDX) > 50 {
                 vm.switchExpandedPage(forward: contentDX < 0)
             } else {
@@ -542,6 +543,12 @@ final class DisplayNotch: NotchGestureDelegate {
         default:
             break
         }
+    }
+
+    /// 노치 창이 키보드를 받고 있고 편집할 수 있는 글 칸에 커서가 있는지
+    var isEditingText: Bool {
+        guard panel.isKeyWindow, let text = panel.firstResponder as? NSTextView else { return false }
+        return text.isEditable
     }
 
     /// 포인터 아래에 실제로 넘치는(스크롤되는) 내용이 있는지
