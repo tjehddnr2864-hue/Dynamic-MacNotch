@@ -29,7 +29,7 @@
 
 ## 2. 화면
 
-노치 크기는 메모·AI 사용량과 같은 `usageFullSize` (폭 300 + 여백, 내용 높이 124).
+노치 크기는 `translateSize` (처음엔 메모와 같은 크기였으나 사용자 요청으로 넓힘, 아래 참고).
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -95,7 +95,7 @@
 - 자동 삭제로 비워졌으면 새 번역 화면.
 
 ### 3.3 목록
-- 목록을 열면 번역 칸 자리(오른쪽 절반)에 보인다 (두 칸이라 1/3은 너무 좁음). 제목은 입력 첫 줄, 아래에 `한국어 → 영어 · 날짜`. 클릭하면 불러오고 우클릭으로 삭제.
+- 목록을 열면 페이지 전체가 칸 하나만큼 왼쪽으로 밀리고 오른쪽에서 목록(칸 폭)이 들어온다. 밀려난 입력 칸은 잘려 보이지 않고, 닫으면 돌아온다. 제목은 입력 첫 줄, 아래에 `한국어 → 영어 · 날짜`. 클릭하면 불러오고 우클릭으로 삭제.
 - 불러온 번역을 고쳐 다시 번역하면 자동 저장 중엔 그 항목을 갱신.
 - 최대 200개, 넘으면 오래된 것부터 지운다.
 
@@ -130,8 +130,8 @@
 | `Sources/TranslateHelper/main.swift` | 번역 도우미 (본 앱 타깃 밖, build.sh가 빌드) |
 | `Settings/Pages/TranslateSettingsPage.swift` | 설정 |
 
-- `HomeOption.translate`는 끝에 추가 (저장값이 번호). `homeOrder` 기본값 끝, `isHomeFeatureOn("translate")` = `translateEnabled && macOS 15+`, 설정 페이지 기호 `translate`(고정 표에 추가), 노치 크기 `usageFullSize`.
-- 설정 키: `translateEnabled`, `translateReopen`(last/fresh), `translateAutoSave`, `translateDiscardOnNew`, `translateAutoDelete`, `translateDeleteAfter`(분, 0=즉시). 화면 상태: `translateSource`·`translateTarget`·`translateRecent`·`translateCurrentID`·`translateLastPair`.
+- `HomeOption.translate`는 끝에 추가 (저장값이 번호). `homeOrder` 기본값 끝, `isHomeFeatureOn("translate")` = `translateEnabled && macOS 15+`, 설정 페이지 기호 `translate`(고정 표에 추가), 노치 크기 `translateSize`.
+- 설정 키: `translateEnabled`, `translateReopen`(last/fresh), `translateAutoSave`, `translateDiscardOnNew`, `translateAutoDelete`, `translateDeleteAfter`(분, 0=즉시). 화면 상태: `translateSource`·`translateTarget`·`translateRecent`·`translateCurrentID` (개발 시험 `DMN_TRANSLATE_DIR`에서는 `dmn.translate.devtest` 저장소에 따로 둔다).
 - 설정 창에서 모두 삭제하면 `translationscleared`를 본 앱에 보낸다.
 - 개발 명령: `transin:<글>`(줄바꿈은 `\n`, 쉼표는 send가 나누므로 쓰지 않음), `trans`, `transnew`, `translist`, `transswap`, `transsugg`, `transsrc:`/`transtgt:<코드>`, `transcopy:in|out`, `transstate`(→ `$TMPDIR/dmn-translate.txt`), `transstatus`. 시험 폴더 `DMN_TRANSLATE_DIR`.
 - 시험용 실행 인자는 plist 값으로 준다: `-translateAutoSave '<true/>'`, `-translateDeleteAfter '<real>1</real>'` (`YES`·`1`은 문자열이라 무시됨). `selectHomeOption`은 실제 `homeOptionKey`를 쓰므로 시험 뒤 되돌린다.

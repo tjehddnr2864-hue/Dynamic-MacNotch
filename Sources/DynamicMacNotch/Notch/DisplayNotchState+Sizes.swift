@@ -23,7 +23,8 @@ extension DisplayNotchState {
             switch expandedPage {
             case .home:
                 if homeOption == .usage { return usageSize }
-                if homeOption == .memo || homeOption == .translate { return usageFullSize }   // 메모는 서비스 세 줄일 때의 크기
+                if homeOption == .memo { return usageFullSize }   // 메모는 서비스 세 줄일 때의 크기
+                if homeOption == .translate { return translateSize }
                 if homeOption == .resource { return resourceSize }
                 if homeOption == .chat { return shared.chatLarge ? chatSize : chatCompactSize }
                 return homeOption == .camera && cameraOn ? cameraSize : expandedBaseSize
@@ -93,6 +94,12 @@ extension DisplayNotchState {
     /// AI 사용량의 가장 큰 크기: 서비스 세 줄(이름 · 5시간 · 주간)이 들어가도록 좌우·아래로 조금 더 넓게
     var usageFullSize: CGSize {
         CGSize(width: 300 + 2 * (topRadius + 22), height: notchSize.height + 6 + 124 + 22)
+    }
+
+    /// 번역: 칸마다 12pt 한글 15자 × 5줄이 들어가게 AI 사용량보다 좌우·아래로 크게
+    /// (한글 한 자 약 10.4pt, 줄 15pt → 글 영역 160×75, 칸 172×100)
+    var translateSize: CGSize {
+        CGSize(width: 352 + 2 * (topRadius + 22), height: notchSize.height + 6 + 154 + 22)
     }
 
     /// AI 채팅(대화): 답변을 읽을 수 있도록 AI 사용량보다 좌우·아래로 더 크게

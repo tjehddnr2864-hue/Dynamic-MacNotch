@@ -16,29 +16,42 @@ struct TranslatePage: View {
     }
 
     var body: some View {
-        VStack(spacing: 6) {
-            topRow.frame(height: 20)
-            GeometryReader { geo in
-                HStack(spacing: 8) {
-                    inputBox
-                    if store.showList {
-                        TranslateListView(store: store)
-                            .frame(width: (geo.size.width - 8) / 2)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                    } else {
-                        outputBox
-                    }
-                }
+        // 목록을 열면 페이지 전체가 칸 하나만큼 왼쪽으로 밀리고, 오른쪽에서 목록이 들어온다.
+        // 밀려난 입력 칸은 노치 안쪽 경계에서 잘려 보이지 않는다.
+        GeometryReader { geo in
+            let width = geo.size.width
+            let boxWidth = (width - 8) / 2
+            HStack(alignment: .top, spacing: 8) {
+                page.frame(width: width)
+                TranslateListView(store: store)
+                    .frame(width: boxWidth)
+                    .padding(.top, 2)
             }
-            bottomRow.frame(height: 20)
+            .frame(width: width, height: geo.size.height, alignment: .leading)
+            .offset(x: store.showList ? -(boxWidth + 8) : 0)
         }
-        .padding(.top, 2)
+        .clipped()
+        .contentShape(Rectangle())
+        .onChange(of: store.showList) { _, shown in if shown { stopEditing() } }
         .onAppear { store.pageAppeared() }
         .onChange(of: active) { _, isActive in if !isActive { stopEditing() } }
         .onDisappear {
             stopEditing()
             store.pageDisappeared()
         }
+    }
+
+    private var page: some View {
+        VStack(spacing: 6) {
+            topRow.frame(height: 20)
+            HStack(spacing: 8) {
+                inputBox
+                    .allowsHitTesting(!store.showList)   // 밀려나 안 보이는 동안 눌리지 않게
+                outputBox
+            }
+            bottomRow.frame(height: 20)
+        }
+        .padding(.top, 2)
     }
 
     // MARK: - 위: 언어 ⇄ 언어, 새 번역, 목록
@@ -57,6 +70,7 @@ struct TranslatePage: View {
             .buttonStyle(.plain)
             .disabled(!store.canSwap)
             .help(T("입력·번역 언어 바꾸기", "Swap languages"))
+            .opacity(store.showList ? 0 : 1)   // 목록을 열면 경계에 걸려 반쯤 보이므로 숨긴다
             HStack(spacing: 2) {
                 LanguageMenu(store: store, isSource: false)
                 Spacer(minLength: 0)
@@ -249,6 +263,7 @@ struct TranslatePage: View {
                 .font(.system(size: 10.5, weight: .semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 9)
+                .padding(.top, 1.5)   // ⌘↩ 기호 때문에 글자가 위로 떠 보여 살짝 내린다
                 .frame(height: 19)
                 .background(prominent ? Color.accentColor : Color.white.opacity(0.15), in: Capsule())
                 .contentShape(Capsule())

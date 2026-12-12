@@ -101,8 +101,6 @@ final class TranslateStore: ObservableObject {
     private static let targetKey = "translateTarget"
     private static let recentKey = "translateRecent"
     private static let currentKey = "translateCurrentID"
-    /// 설정 창의 '언어 내려받기'가 보여 줄 마지막 언어 쌍 ("ko>en")
-    static let lastPairKey = "translateLastPair"
 
     static var defaultFolder: URL {
         #if DEV
@@ -112,7 +110,15 @@ final class TranslateStore: ObservableObject {
         return base.appendingPathComponent("DynamicMacNotch/Translations", isDirectory: true)
     }
 
-    init(folder: URL = TranslateStore.defaultFolder, defaults: UserDefaults = .standard,
+    /// 화면 상태(언어·최근 언어·마지막 번역)를 두는 곳. 개발 시험(DMN_TRANSLATE_DIR)에서는 사용자의 값을 건드리지 않게 따로 둔다.
+    static var defaultDefaults: UserDefaults {
+        #if DEV
+        if ProcessInfo.processInfo.environment["DMN_TRANSLATE_DIR"] != nil, let d = UserDefaults(suiteName: "dmn.translate.devtest") { return d }
+        #endif
+        return .standard
+    }
+
+    init(folder: URL = TranslateStore.defaultFolder, defaults: UserDefaults = TranslateStore.defaultDefaults,
          policy: @escaping () -> TranslatePolicy = { TranslatePolicy.current() }) {
         self.folder = folder
         self.defaults = defaults
@@ -286,7 +292,6 @@ final class TranslateStore: ObservableObject {
             phase = .idle
             return
         }
-        defaults.set("\(from)>\(target)", forKey: Self.lastPairKey)
         phase = .translating
         request = req
         Task { @MainActor [weak self] in
