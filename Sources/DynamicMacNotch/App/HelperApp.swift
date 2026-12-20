@@ -152,9 +152,13 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
             guard let self, let command = n.object as? String else { return }
             if command == "close" {
                 NSApp.terminate(nil)
-            } else {
-                self.open(command)
+                return
             }
+            #if DEV
+            if command == "redbutton" { (self.settingsWindow ?? self.permissionsWindow)?.performClose(nil); return }   // 개발용: 빨간 버튼으로 닫기
+            if command == "esc" { self.settingsWindow?.cancelOperation(nil); return }
+            #endif
+            self.open(command)
         }
         // 본 앱이 끝나면 도우미도 끝낸다.
         let parent = getppid()
@@ -213,14 +217,19 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func makeWindow<V: View>(title: String, content: V) -> NSWindow {
-        let window = NSWindow(contentViewController: NSHostingController(rootView: content))
+        let host = NSHostingController(rootView: content)
+        // HIG: 설정 창은 최소화·확대 버튼을 흐리게 (.miniaturizable·.resizable 없음). 비활성 패널 방식은 만들 때 정해야 한다.
+        let window = HelperPanel(contentRect: NSRect(origin: .zero, size: host.view.fittingSize),
+                                 styleMask: [.titled, .closable, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.contentViewController = host
         window.title = title
-        window.styleMask = [.titled, .closable]   // HIG: 설정 창은 최소화·확대 버튼을 흐리게
         window.isReleasedWhenClosed = false
         NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window,
                                                queue: .main) { [weak self, weak window] _ in
             if self?.settingsWindow === window { self?.settingsWindow = nil }
             if self?.permissionsWindow === window { self?.permissionsWindow = nil }
+            // 패널은 '마지막 창'으로 세지 않을 수 있어 직접 끝낸다
+            if let self, self.settingsWindow == nil, self.permissionsWindow == nil { DispatchQueue.main.async { NSApp.terminate(nil) } }
         }
         center(window)
         return window
@@ -244,17 +253,7 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
         #endif
         if let window { bringToFront(window) }
         #if DEV
-        // 개발용: 창을 연 뒤 5초 동안 활성·키 창 상태를 기록한다
-        let log = NSTemporaryDirectory() + "dmn-present.txt"
-        try? "".write(toFile: log, atomically: true, encoding: .utf8)
-        for i in 0...20 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.25) { [weak window] in
-                guard let window, let h = FileHandle(forWritingAtPath: log) else { return }
-                h.seekToEndOfFile()
-                h.write(Data("\(Double(i) * 0.25) active=\(NSApp.isActive) key=\(window.isKeyWindow) hidden=\(NSApp.isHidden) level=\(window.level.rawValue)\n".utf8))
-                h.closeFile()
-            }
-        }
+        if let window { PresentLog.start(window) }
         #endif
         // 투명 창의 그림자는 그려진 모양(둥근 모서리)을 따라 다시 계산해야 한다
         DispatchQueue.main.async { window?.invalidateShadow() }
@@ -266,7 +265,7 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
     private var frontObserver: NSObjectProtocol?
 
     /// macOS의 활성화 요청은 거절되거나, 막 앞으로 나오는 다른 앱(⌘H로 숨겼다가 Dock에서 연 앱 등)에 밀릴 수 있다.
-    /// 한 번만 요청하면 설정 창이 그 앱 뒤에 비활성으로 남으므로, 활성·키 창이 될 때까지 잠시 창을 위에 띄워 두고 다시 요청한다.
+    /// 한 번만 요청하면 설정 창이 그 앱 뒤에 비활성으로 남으므로, 맨 앞 앱의 키 창이 될 때까지 잠시 창을 위에 띄워 두고 다시 요청한다.
     /// 그 사이 사용자가 다른 곳을 누르면 바로 그만둔다.
     private func bringToFront(_ window: NSWindow) {
         stopBringingToFront(window)
@@ -277,14 +276,16 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
         let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self, weak window] timer in
             guard let self, let window, window.isVisible else { timer.invalidate(); return }
             let elapsed = ProcessInfo.processInfo.systemUptime - start
-            if NSApp.isActive, window.isKeyWindow {
+            // 시스템은 이 앱을 맨 앞으로 보는데 앱은 활성화 신호를 못 받는 일이 있다 (isActive만 false). 키 창이면 쓸 수 있으므로 앞에 온 것으로 본다.
+            let front = NSApp.isActive || NSWorkspace.shared.frontmostApplication?.processIdentifier == getpid()
+            if front, window.isKeyWindow {
                 settled += 1
                 if settled >= 5 { self.stopBringingToFront(window) }   // 0.75초 동안 앞에 있으면 끝
                 return
             }
             settled = 0
             let sinceClick = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
-            if sinceClick < elapsed {
+            if sinceClick < elapsed, !window.frame.contains(NSEvent.mouseLocation) {
                 self.stopBringingToFront(window)
             } else if elapsed > 2 {
                 // 끝내 활성화되지 않음: 창은 위에 두고(누르면 활성화됨), 활성화되거나 다른 앱으로 옮기면 보통 높이로
@@ -305,7 +306,7 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
     private func requestFront(_ window: NSWindow) {
         #if DEV
         // 개발용: DMN_NO_ACTIVATE면 활성화가 계속 거절된 것처럼 동작한다
-        if ProcessInfo.processInfo.environment["DMN_NO_ACTIVATE"] != nil { window.orderFrontRegardless(); return }
+        if ProcessInfo.processInfo.environment["DMN_NO_ACTIVATE"] != nil { window.makeKeyAndOrderFront(nil); window.orderFrontRegardless(); return }
         #endif
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
@@ -320,3 +321,77 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
         window.level = .normal
     }
 }
+
+/// 설정·권한 창. 앱이 활성화되지 않아도 스스로 키 창이 되어 바로 눌리고 입력된다.
+/// 보통 창은 앱이 활성화 신호를 받아야만 키 창이 되는데, 그 신호가 빠지면 창이 회색으로 남고 클릭이 먹지 않는다.
+private final class HelperPanel: NSPanel {
+    override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask, backing: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: style, backing: backing, defer: flag)
+        isFloatingPanel = false
+        hidesOnDeactivate = false
+        becomesKeyOnlyIfNeeded = false
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { true }
+
+    /// 패널은 Esc로 닫히지만 설정 창은 닫히지 않게 둔다
+    override func cancelOperation(_ sender: Any?) {}
+}
+
+#if DEV
+/// 개발용: 설정 창이 앞에 오는지 60초 동안 기록한다 ($TMPDIR/dmn-present.txt). 앱 이름과 창 크기만 남기고 제목·내용은 남기지 않는다.
+enum PresentLog {
+    private static var path: String { NSTemporaryDirectory() + "dmn-present.txt" }
+    private static var monitors: [Any] = []
+    private static var last = ""
+    private static var started = Date()
+
+    static func write(_ line: String) {
+        if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+        guard let h = FileHandle(forWritingAtPath: path) else { return }
+        h.seekToEndOfFile()
+        h.write(Data((String(format: "%.2f ", Date().timeIntervalSince(started)) + line + "\n").utf8))
+        h.closeFile()
+    }
+
+    private static func windows(at point: CGPoint? = nil) -> String {
+        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        return list.filter { w in
+            guard let d = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: d) else { return false }
+            return point.map(r.contains) ?? (r.width > 200 && r.height > 200)
+        }.prefix(5).map { w in
+            let r = CGRect(dictionaryRepresentation: w[kCGWindowBounds as String] as! NSDictionary) ?? .zero
+            return "\(w[kCGWindowOwnerName as String] ?? "?")#\(w[kCGWindowOwnerPID as String] ?? 0)@\(w[kCGWindowLayer as String] ?? 0):\(Int(r.width))x\(Int(r.height))"
+        }.joined(separator: " > ")
+    }
+
+    static func start(_ window: NSWindow) {
+        monitors.forEach(NSEvent.removeMonitor)
+        monitors = []
+        started = Date()
+        last = ""
+        write("=== open \(Date()) pid=\(getpid())")
+        let state = { [weak window] in
+            "active=\(NSApp.isActive) key=\(window?.isKeyWindow ?? false) level=\(window?.level.rawValue ?? -1) front=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-") menubar=\(NSWorkspace.shared.menuBarOwningApplication?.localizedName ?? "-")"
+        }
+        for i in 0...300 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.2) {
+                let line = state() + " | " + windows()
+                if line != last { last = line; write(line) }
+            }
+        }
+        let point = { () -> CGPoint in
+            let m = NSEvent.mouseLocation
+            return CGPoint(x: m.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - m.y)
+        }
+        if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown], handler: { e in
+            write("CLICK-IN window=\(e.windowNumber == window.windowNumber) \(state()) | \(windows(at: point()))")
+            return e
+        }) { monitors.append(m) }
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown], handler: { _ in
+            write("CLICK-OUT \(state()) | \(windows(at: point()))")
+        }) { monitors.append(m) }
+    }
+}
+#endif
