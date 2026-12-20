@@ -200,6 +200,9 @@ Korean and English. Settings → General → Language (System default / 한국�
 - Some features use private macOS APIs (lock screen windows, now-playing info, brightness, keyboard backlight). They are loaded dynamically and fail safely, but may stop working after a macOS update.
 - AirPods listening modes (noise cancellation / transparency) can't be read by third-party apps on macOS.
 - The app is not sandboxed (it needs system-wide key and window access) and is not notarized.
+- Because of the private APIs, the app can't be distributed on the Mac App Store.
+- Some features use outside services, each under its own terms: LRCLIB (lyrics), api.country.is and ipinfo.io (VPN country), GitHub (updates), and Anthropic, OpenAI and Google (AI Chat and AI Usage).
+- Claude, ChatGPT, Gemini and other product names and marks belong to their owners. They are shown only to identify those services; this project is not affiliated with or endorsed by them.
 
 ## Building from source
 
@@ -215,6 +218,10 @@ scripts/build.sh --install --run  # install to /Applications
 
 `--dev` builds a development version that also accepts test commands from `scripts/notchctl` (never ship it).
 
+
+## License
+
+[MIT](LICENSE)
 
 ---
 
@@ -417,6 +424,9 @@ Mission Control이 열려 있는 동안 노치가 Spaces 막대를 가리지 않
 - 일부 기능(잠금화면 창, 재생 정보, 밝기, 키보드 백라이트)은 macOS 비공개 API를 씁니다. 동적으로 불러와 실패해도 앱이 멈추지 않지만, macOS 업데이트 후 동작하지 않을 수 있습니다.
 - AirPods 듣기 모드(노이즈 캔슬링·주변음 허용)는 macOS에서 다른 앱이 읽을 수 없어 지원하지 않습니다.
 - 시스템 전체의 키·창 접근이 필요해 샌드박스가 아니며, 공증되지 않았습니다.
+- 비공개 API를 쓰기 때문에 Mac App Store에는 배포할 수 없습니다.
+- 일부 기능은 외부 서비스를 쓰며 각 서비스의 약관을 따릅니다: LRCLIB(가사), api.country.is·ipinfo.io(VPN 국가), GitHub(업데이트), Anthropic·OpenAI·Google(AI 채팅·AI 사용량).
+- Claude, ChatGPT, Gemini 등 제품 이름과 마크는 각 소유자의 것입니다. 해당 서비스를 나타내는 용도로만 표시하며, 이 프로젝트는 그 회사들과 제휴하거나 보증받지 않았습니다.
 
 ## 소스에서 빌드
 
@@ -431,3 +441,7 @@ scripts/build.sh --install --run  # /Applications 에 설치
 ```
 
 `--dev`는 `scripts/notchctl` 테스트 명령을 받는 개발용 빌드입니다 (배포하지 마세요).
+
+## 라이선스
+
+[MIT](LICENSE)
