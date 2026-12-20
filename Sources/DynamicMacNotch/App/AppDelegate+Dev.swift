@@ -32,8 +32,8 @@ extension AppDelegate {
                 NSMenu.popUpContextMenu(menu, with: event, for: view)
             case "permissions": self.showPermissions(onboarding: false)
             case "closewin": self.closeHelper()
-            case "winred", "winesc":   // 개발용: 설정 창을 빨간 버튼으로 닫기 / Esc
-                DistributedNotificationCenter.default().postNotificationName(Helper.helperNotification, object: command == "winred" ? "redbutton" : "esc",
+            case "winred", "winesc", "windock":   // 개발용: 설정 창을 빨간 버튼으로 닫기 / Esc / Dock 표시 켜고 끄기
+                DistributedNotificationCenter.default().postNotificationName(Helper.helperNotification, object: ["winred": "redbutton", "winesc": "esc"][command] ?? "dock",
                                                                              userInfo: nil, deliverImmediately: true)
             case "update": Updater.shared.check(userInitiated: true)   // 개발용: 지금 업데이트 확인
             case "longpress":   // 개발용: 길게누르기와 같은 판단

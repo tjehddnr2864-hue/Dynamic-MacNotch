@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import ApplicationServices
+import Combine
 
 /// 설정·권한 창 전용 도우미 프로세스.
 /// 본 앱이 `--helper=settings|permissions|onboarding`으로 같은 실행 파일을 띄우고,
@@ -44,6 +45,8 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
     private var settingsWindow: NSWindow?
     private var permissionsWindow: NSWindow?
     private let hud = HUDStatus()
+    private var hideItem: NSMenuItem?
+    private var dockSetting: AnyCancellable?
 
     init(mode: String) {
         self.mode = mode
@@ -56,6 +59,9 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
         let appMenu = NSMenu()
         appMenu.addItem(withTitle: T("닫기", "Close Window"), action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
         appMenu.addItem(withTitle: T("끝내기", "Quit"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        // Dock에 있을 때만 가릴 수 있다 (Dock에 없으면 다시 꺼낼 곳이 없음)
+        hideItem = appMenu.insertItem(withTitle: T("가리기", "Hide"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h", at: 1)
+        hideItem?.isHidden = true
         appItem.submenu = appMenu
         main.addItem(appItem)
         let editItem = NSMenuItem()
@@ -143,6 +149,11 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         installEditMenu()
         open(mode)
+        // 설정 창에서 켜고 끄면 바로 반영한다
+        dockSetting = AppSettings.shared.$settingsInDock.dropFirst().removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in
+            guard let self, self.updateDockIcon(), let window = self.settingsWindow else { return }
+            self.bringToFront(window)   // 표시 방식이 바뀌면 macOS가 앱을 뒤로 보낼 수 있다
+        }
         #if DEV
         if let path = ProcessInfo.processInfo.environment["DMN_PASTE_TEST"] { runPasteTest(path) }
         #endif
@@ -156,6 +167,7 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
             }
             #if DEV
             if command == "redbutton" { (self.settingsWindow ?? self.permissionsWindow)?.performClose(nil); return }   // 개발용: 빨간 버튼으로 닫기
+            if command == "dock" { AppSettings.shared.settingsInDock.toggle(); return }   // 개발용: Dock 표시 켜고 끄기
             if command == "esc" { self.settingsWindow?.cancelOperation(nil); return }
             #endif
             self.open(command)
@@ -205,7 +217,24 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
             runWindowTests(window)
             #endif
         }
+        updateDockIcon()
         present(settingsWindow)
+    }
+
+    /// 설정 창이 열려 있고 '설정 열면 Dock에 표시'가 켜져 있을 때만 Dock에 나타난다. 바뀌었으면 true
+    @discardableResult
+    private func updateDockIcon() -> Bool {
+        let inDock = settingsWindow != nil && AppSettings.shared.settingsInDock
+        hideItem?.isHidden = !inDock
+        let policy: NSApplication.ActivationPolicy = inDock ? .regular : .accessory
+        guard NSApp.activationPolicy() != policy else { return false }
+        return NSApp.setActivationPolicy(policy)
+    }
+
+    /// Dock 아이콘을 누르면 열려 있는 창을 앞으로
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if let window = settingsWindow ?? permissionsWindow { present(window) }
+        return false
     }
 
     private func showPermissions(onboarding: Bool) {
@@ -228,6 +257,7 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
                                                queue: .main) { [weak self, weak window] _ in
             if self?.settingsWindow === window { self?.settingsWindow = nil }
             if self?.permissionsWindow === window { self?.permissionsWindow = nil }
+            self?.updateDockIcon()
             // 패널은 '마지막 창'으로 세지 않을 수 있어 직접 끝낸다
             if let self, self.settingsWindow == nil, self.permissionsWindow == nil { DispatchQueue.main.async { NSApp.terminate(nil) } }
         }
@@ -308,6 +338,7 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
         // 개발용: DMN_NO_ACTIVATE면 활성화가 계속 거절된 것처럼 동작한다
         if ProcessInfo.processInfo.environment["DMN_NO_ACTIVATE"] != nil { window.makeKeyAndOrderFront(nil); window.orderFrontRegardless(); return }
         #endif
+        if NSApp.isHidden { NSApp.unhide(nil) }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()

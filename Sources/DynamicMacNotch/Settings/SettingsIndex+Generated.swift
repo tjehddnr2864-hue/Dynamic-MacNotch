@@ -38,6 +38,7 @@ extension SettingsIndex {
         SettingsEntry(page: .general, section: ("앱", "App"), title: ("최적화 기준", "Cleanup limit"), detail: nil, keys: ["memoryLimitMB"]),
         SettingsEntry(page: .general, section: ("설정 창 모양", "Settings Window"), title: ("배경 흐림", "Background blur"), detail: nil, keys: ["settingsBlur"]),
         SettingsEntry(page: .general, section: ("설정 창 모양", "Settings Window"), title: ("투명도", "Transparency"), detail: nil, keys: ["settingsTransparency"]),
+        SettingsEntry(page: .general, section: ("Dock", "Dock"), title: ("설정 열면 Dock에 표시", "Show in Dock while open"), detail: ("설정 창을 닫으면 Dock에서 사라집니다.", "Leaves the Dock when you close Settings."), keys: ["settingsInDock"]),
         SettingsEntry(page: .displays, section: ("표시", "Show"), title: ("노치를 표시할 디스플레이", "Show the notch on"), detail: nil, keys: ["notchDisplays"]),
         SettingsEntry(page: .displays, section: ("디스플레이별 상시 표시", "Live Activity by Display"), title: ("주 디스플레이로 대신 표시", "Fall back to the main display"), detail: ("고른 항목이 비활성이면 주 디스플레이의 상시 표시를 보입니다.", "When the chosen item is inactive, show the main display's Live Activity."), keys: ["displayFallbackToMain"]),
         SettingsEntry(page: .displays, section: ("전체 화면", "Full Screen"), title: ("전체 화면에서 노치 숨기기", "Hide in full screen"), detail: ("전체 화면인 디스플레이만 노치를 끄고, 끝나면 되돌립니다.", "Turns the notch off only on full-screen displays, then back."), keys: ["fullscreenHide"]),

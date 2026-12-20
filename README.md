@@ -166,7 +166,7 @@ The sidebar groups the pages by what you want to do: **App** (General, Displays,
 - **Search** at the top of the sidebar finds any setting in Korean or English, including similar words (volume finds 음량) and Korean initials (ㅇㄹ). Click a result, or press Return for the first one, to jump to that row; it's highlighted for a moment.
 - Each page starts with a header card, and each row has a short name with a one-line description below. Longer explanations open with **Details**, and a section you can't change yet says what to turn on.
 - Feature pages use the same order: Show → Live Activity → Appearance → Details → Preview.
-- The window follows Light and Dark mode and reopens on the page you last viewed. Its blur and transparency are set in Settings → General; with Reduce Transparency turned on in macOS, it stays opaque.
+- The window follows Light and Dark mode and reopens on the page you last viewed. **Show in Dock while open** (Settings → General, off by default) puts the app in the Dock and ⌘Tab while the window is open. Its blur and transparency are set in Settings → General; with Reduce Transparency turned on in macOS, it stays opaque.
 
 ### Language
 Korean and English. Settings → General → Language (System default / 한국어 / English), then **Restart Now**.
@@ -383,7 +383,7 @@ Mission Control이 열려 있는 동안 노치가 Spaces 막대를 가리지 않
 - 사이드바 맨 위 **검색**으로 모든 설정을 한국어·영어로 찾습니다. 비슷한 말(볼륨 → 음량)과 초성(ㅇㄹ)으로도 찾을 수 있습니다. 결과를 누르거나 Return을 누르면 그 줄로 가서 잠깐 강조합니다.
 - 페이지 맨 위에는 머리 카드가 있고, 각 줄은 짧은 이름과 그 아래 한 줄 설명으로 되어 있습니다. 긴 설명은 **자세히**로 펼치고, 지금 바꿀 수 없는 구역에는 무엇을 켜야 하는지 보여 줍니다.
 - 기능 페이지는 표시 → 상시 표시 → 표시 방식 → 세부 설정 → 미리보기 순서로 같습니다.
-- 창은 라이트·다크 모드를 따르고, 다시 열면 마지막에 본 페이지로 열립니다. 흐림과 투명도는 설정 → 일반에서 조절하며, macOS의 '투명도 줄이기'를 켜면 불투명하게 보입니다.
+- 창은 라이트·다크 모드를 따르고, 다시 열면 마지막에 본 페이지로 열립니다. **설정 열면 Dock에 표시**(설정 → 일반, 기본 꺼짐)를 켜면 창이 열려 있는 동안 Dock과 ⌘Tab에 나타납니다. 흐림과 투명도는 설정 → 일반에서 조절하며, macOS의 '투명도 줄이기'를 켜면 불투명하게 보입니다.
 
 ### 언어
 한국어와 영어. 설정 → 일반 → 언어(시스템 설정 따름 / 한국어 / English) 선택 후 **지금 다시 시작**.

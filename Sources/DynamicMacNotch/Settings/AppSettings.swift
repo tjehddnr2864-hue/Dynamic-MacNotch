@@ -24,6 +24,8 @@ final class AppSettings: ObservableObject {
     /// 설정 창 유리 배경: 흐림 정도와 투명도
     @Setting("settingsBlur", default: 1.0, sanitize: { min(1, max(0, $0)) }) var settingsBlur: Double
     @Setting("settingsTransparency", default: 0.35, sanitize: { min(0.9, max(0, $0)) }) var settingsTransparency: Double
+    /// 설정 창이 열려 있는 동안 Dock과 ⌘Tab에 앱을 표시
+    @Setting("settingsInDock", default: false) var settingsInDock: Bool
     /// 설정 창 사이드바에서 접어 둔 묶음 (`SettingsGroup.rawValue`)
     @Setting("settingsCollapsedGroups", default: []) var settingsCollapsedGroups: [String]
     /// 설정 창을 다시 열 때 보일 마지막 페이지 (`SettingsPage.rawValue`)

@@ -33,6 +33,9 @@ struct GeneralSettingsPage: View {
                 ValueSlider(title: T("배경 흐림", "Background blur"), value: $settings.settingsBlur, range: 0...1, step: 0.05, format: Format.percent)
                 ValueSlider(title: T("투명도", "Transparency"), value: $settings.settingsTransparency, range: 0...0.9, step: 0.05, format: Format.percent)
             }
+            SettingsSection(T("Dock", "Dock")) {
+                Toggle(T("설정 열면 Dock에 표시", "Show in Dock while open"), detail: T("설정 창을 닫으면 Dock에서 사라집니다.", "Leaves the Dock when you close Settings."), isOn: $settings.settingsInDock)
+            }
         }
     }
 
