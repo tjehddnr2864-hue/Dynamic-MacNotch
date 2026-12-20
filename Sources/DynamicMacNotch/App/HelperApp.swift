@@ -242,10 +242,81 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
             return
         }
         #endif
-        NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
-        window?.orderFrontRegardless()
+        if let window { bringToFront(window) }
+        #if DEV
+        // 개발용: 창을 연 뒤 5초 동안 활성·키 창 상태를 기록한다
+        let log = NSTemporaryDirectory() + "dmn-present.txt"
+        try? "".write(toFile: log, atomically: true, encoding: .utf8)
+        for i in 0...20 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.25) { [weak window] in
+                guard let window, let h = FileHandle(forWritingAtPath: log) else { return }
+                h.seekToEndOfFile()
+                h.write(Data("\(Double(i) * 0.25) active=\(NSApp.isActive) key=\(window.isKeyWindow) hidden=\(NSApp.isHidden) level=\(window.level.rawValue)\n".utf8))
+                h.closeFile()
+            }
+        }
+        #endif
         // 투명 창의 그림자는 그려진 모양(둥근 모서리)을 따라 다시 계산해야 한다
         DispatchQueue.main.async { window?.invalidateShadow() }
+    }
+
+    // MARK: - 맨 앞으로 가져오기
+
+    private var frontTimer: Timer?
+    private var frontObserver: NSObjectProtocol?
+
+    /// macOS의 활성화 요청은 거절되거나, 막 앞으로 나오는 다른 앱(⌘H로 숨겼다가 Dock에서 연 앱 등)에 밀릴 수 있다.
+    /// 한 번만 요청하면 설정 창이 그 앱 뒤에 비활성으로 남으므로, 활성·키 창이 될 때까지 잠시 창을 위에 띄워 두고 다시 요청한다.
+    /// 그 사이 사용자가 다른 곳을 누르면 바로 그만둔다.
+    private func bringToFront(_ window: NSWindow) {
+        stopBringingToFront(window)
+        let start = ProcessInfo.processInfo.systemUptime
+        var settled = 0
+        window.level = .floating
+        requestFront(window)
+        let timer = Timer(timeInterval: 0.15, repeats: true) { [weak self, weak window] timer in
+            guard let self, let window, window.isVisible else { timer.invalidate(); return }
+            let elapsed = ProcessInfo.processInfo.systemUptime - start
+            if NSApp.isActive, window.isKeyWindow {
+                settled += 1
+                if settled >= 5 { self.stopBringingToFront(window) }   // 0.75초 동안 앞에 있으면 끝
+                return
+            }
+            settled = 0
+            let sinceClick = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .leftMouseDown)
+            if sinceClick < elapsed {
+                self.stopBringingToFront(window)
+            } else if elapsed > 2 {
+                // 끝내 활성화되지 않음: 창은 위에 두고(누르면 활성화됨), 활성화되거나 다른 앱으로 옮기면 보통 높이로
+                timer.invalidate()
+                self.frontTimer = nil
+                self.frontObserver = NSWorkspace.shared.notificationCenter.addObserver(
+                    forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self, weak window] _ in
+                    if let window { self?.stopBringingToFront(window) }
+                }
+            } else {
+                self.requestFront(window)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        frontTimer = timer
+    }
+
+    private func requestFront(_ window: NSWindow) {
+        #if DEV
+        // 개발용: DMN_NO_ACTIVATE면 활성화가 계속 거절된 것처럼 동작한다
+        if ProcessInfo.processInfo.environment["DMN_NO_ACTIVATE"] != nil { window.orderFrontRegardless(); return }
+        #endif
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+    }
+
+    private func stopBringingToFront(_ window: NSWindow) {
+        frontTimer?.invalidate()
+        frontTimer = nil
+        if let frontObserver { NSWorkspace.shared.notificationCenter.removeObserver(frontObserver) }
+        frontObserver = nil
+        window.level = .normal
     }
 }

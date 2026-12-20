@@ -18,6 +18,18 @@ extension AppDelegate {
             case let c where c.hasPrefix("popup:"):
                 if let kind = ActivityKind(rawValue: String(c.dropFirst(6))) { self.vm.expand(page: .activity(kind)) }
             case "settings": self.showSettings()
+            case "menusettings":   // 개발용: 노치를 우클릭해 메뉴를 열고 0.6초 뒤 '설정…'을 고른 것과 같은 길
+                guard let notch = self.notch, let view = notch.panel.contentView,
+                      let event = NSEvent.mouseEvent(with: .rightMouseDown, location: NSPoint(x: notch.panel.frame.width / 2, y: notch.panel.frame.height - 8),
+                                                     modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                     windowNumber: notch.panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+                let menu = self.makeMenu()
+                let pick = Timer(timeInterval: 0.6, repeats: false) { _ in
+                    menu.cancelTracking()
+                    menu.performActionForItem(at: 0)
+                }
+                RunLoop.main.add(pick, forMode: .common)
+                NSMenu.popUpContextMenu(menu, with: event, for: view)
             case "permissions": self.showPermissions(onboarding: false)
             case "closewin": self.closeHelper()
             case "update": Updater.shared.check(userInitiated: true)   // 개발용: 지금 업데이트 확인
