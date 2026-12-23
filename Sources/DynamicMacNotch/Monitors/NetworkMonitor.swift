@@ -8,15 +8,7 @@ import SystemConfiguration
 /// 네트워크 상태 변화 감지 (가이드라인 5.3): Wi-Fi 전원, Wi-Fi 연결, VPN, 핫스팟.
 /// 좌: 아이콘, 우: 상태 텍스트로 잠깐 표시한다.
 final class NetworkMonitor: NSObject, CWEventDelegate {
-    private struct State: Equatable {
-        var wifiOn = false
-        var ssid: String?
-        var wifiLinked = false
-        var vpnName: String?
-        var hotspot = false
-        /// 인터넷에 나갈 수 있는 경로가 있는지 (Wi-Fi·유선·핫스팟 무엇이든)
-        var online = true
-    }
+    private typealias State = NetworkState
 
     private let center: ActivityCenter
     private let settings = AppSettings.shared
@@ -34,6 +26,12 @@ final class NetworkMonitor: NSObject, CWEventDelegate {
     private var store: SCDynamicStore?
     private var pinObservers = Set<AnyCancellable>()
     private var offlineCheck: DispatchWorkItem?
+    private var change = NetworkChange()
+    /// 방금 띄운 연결 알림이 보이는 동안 VPN 알림이 덮어쓰지 않게 기다린다
+    private var connectionShownUntil = Date.distantPast
+    private var vpnWork: DispatchWorkItem?
+    /// 알림을 기다리는 VPN 변화의 처음 상태
+    private var vpnBefore: String?
 
     init(center: ActivityCenter) {
         self.center = center
@@ -199,6 +197,8 @@ final class NetworkMonitor: NSObject, CWEventDelegate {
     /// 개발용: 국가 조회 결과를 정한다 (빈 문자열이면 조회 실패, nil이면 실제 조회)
     static var debugCountry: String?
     func debugEvaluate() { evaluate() }
+    /// 개발용: 네트워크 상태를 흉내 낸다 (nil이면 실제 상태)
+    static var debugState: NetworkState?
     static var debugLog: [String] = []
     #endif
 
@@ -278,6 +278,9 @@ final class NetworkMonitor: NSObject, CWEventDelegate {
     // MARK: - 상태 읽기
 
     private func readState() -> State {
+        #if DEV
+        if let debugState = Self.debugState { return debugState }
+        #endif
         var s = State()
         let iface = client.interface()
         s.wifiOn = iface?.powerOn() ?? false
@@ -387,14 +390,20 @@ final class NetworkMonitor: NSObject, CWEventDelegate {
         guard !asleep, Date() >= quietUntil else { return }
         let before = sleepBaseline ?? old
         sleepBaseline = nil
-        guard new != before else { return }
+        let alerts = change.alerts(from: before, to: new)
+        if !change.isOffline { offlineCheck?.cancel() }
+        alerts.forEach(announce)
+    }
 
-        // 쓰던 네트워크가 중간에 끊겨 연결된 네트워크가 하나도 없으면 상세 팝업으로 알린다.
-        // (사용자가 Wi-Fi를 직접 끈 경우는 'Wi-Fi 꺼짐'으로 알리므로 제외, 잠깐 끊겼다 붙는 경우는 2초 뒤 다시 확인)
-        if before.online, !new.online, new.wifiOn == before.wifiOn {
+    private func announce(_ alert: NetworkChange.Alert) {
+        let connected = T("연결됨", "Connected"), disconnected = T("해제됨", "Disconnected"), ended = T("연결 해제됨", "Disconnected")
+        switch alert {
+        case .checkOffline:
+            // 잠깐 끊겼다 붙는 경우를 거르려고 2초 뒤 다시 확인한다
             offlineCheck?.cancel()
             let work = DispatchWorkItem { [weak self] in
-                guard let self, !self.state.online, self.settings.netWifiConnection else { return }
+                guard let self, self.change.isOffline, self.settings.netWifiConnection else { return }
+                self.change.offlineShown()
                 self.center.post(NotchActivity(
                     kind: .network, presentation: .detail, duration: 4,
                     symbol: "antenna.radiowaves.left.and.right.slash", tint: .orange,
@@ -404,37 +413,57 @@ final class NetworkMonitor: NSObject, CWEventDelegate {
             }
             offlineCheck = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
-            return
-        }
-        if new.online { offlineCheck?.cancel() }
-
-        if new.wifiOn != before.wifiOn {
-            if settings.netWifiPower {
-                post(symbol: new.wifiOn ? "wifi" : "wifi.slash", tint: new.wifiOn ? .blue : .gray,
-                     short: new.wifiOn ? T("켜짐", "On") : T("꺼짐", "Off"), title: "Wi-Fi", detail: new.wifiOn ? T("Wi-Fi 켜짐", "Wi-Fi On") : T("Wi-Fi 꺼짐", "Wi-Fi Off"))
+        case .wifiPower(let on):
+            guard settings.netWifiPower else { return }
+            post(symbol: on ? "wifi" : "wifi.slash", tint: on ? .blue : .gray, short: on ? T("켜짐", "On") : T("꺼짐", "Off"),
+                 title: "Wi-Fi", detail: on ? T("Wi-Fi 켜짐", "Wi-Fi On") : T("Wi-Fi 꺼짐", "Wi-Fi Off"))
+        case .wifiConnected(let name):
+            guard settings.netWifiConnection else { return }
+            postConnection(symbol: "wifi", tint: .blue, short: connected, title: "Wi-Fi", detail: name ?? connected)
+        case .wifiDisconnected:
+            guard settings.netWifiConnection else { return }
+            post(symbol: "wifi.exclamationmark", tint: .gray, short: disconnected, title: "Wi-Fi", detail: ended)
+        case .otherConnected:
+            guard settings.netWifiConnection else { return }
+            postConnection(symbol: "network", tint: .blue, short: connected, title: T("네트워크", "Network"), detail: connected)
+        case .hotspotConnected(let name):
+            guard settings.netHotspot else {
+                announce(.wifiConnected(name))   // 핫스팟 알림을 꺼 두었으면 Wi-Fi 연결로 알린다
+                return
             }
-            return   // 전원 변화에 딸린 연결/해제는 따로 알리지 않는다
+            postConnection(symbol: "personalhotspot", tint: .green, short: connected, title: T("개인용 핫스팟", "Personal Hotspot"), detail: name ?? connected)
+        case .hotspotDisconnected:
+            guard settings.netHotspot else { return }
+            post(symbol: "personalhotspot", tint: .gray, short: disconnected, title: T("개인용 핫스팟", "Personal Hotspot"), detail: ended)
+        case .vpn(let from, _):
+            announceVPN(from: from)
         }
+    }
 
-        if new.hotspot != before.hotspot, settings.netHotspot {
-            post(symbol: "personalhotspot", tint: new.hotspot ? .green : .gray,
-                 short: new.hotspot ? T("연결됨", "Connected") : T("해제됨", "Disconnected"), title: T("개인용 핫스팟", "Personal Hotspot"),
-                 detail: new.hotspot ? (new.ssid ?? T("연결됨", "Connected")) : T("연결 해제됨", "Disconnected"))
-        } else if (new.wifiLinked != before.wifiLinked || (new.wifiLinked && new.ssid != before.ssid)), settings.netWifiConnection {
-            if new.wifiLinked {
-                post(symbol: "wifi", tint: .blue, short: T("연결됨", "Connected"), title: "Wi-Fi", detail: new.ssid ?? T("연결됨", "Connected"))
+    private func postConnection(symbol: String, tint: Color, short: String, title: String, detail: String) {
+        post(symbol: symbol, tint: tint, short: short, title: title, detail: detail)
+        connectionShownUntil = Date().addingTimeInterval(AppSettings.duration(settings.netDuration) ?? settings.transientDuration)
+    }
+
+    /// 네트워크를 갈아타면 VPN도 곧 끊기거나 다시 붙는다. 같은 자리에 뜨는 연결 알림을 바로 덮지 않게 그 뒤에 알리고,
+    /// 그 사이 원래대로 돌아왔으면 알리지 않는다.
+    private func announceVPN(from old: String?) {
+        if vpnWork == nil { vpnBefore = old }
+        vpnWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.vpnWork = nil
+            let name = self.state.vpnName
+            guard name != self.vpnBefore, self.settings.netVPN else { return }
+            if let name {
+                self.post(symbol: "network", tint: .blue, short: T("연결됨", "Connected"), title: "VPN", detail: name)
             } else {
-                post(symbol: "wifi.exclamationmark", tint: .gray, short: T("해제됨", "Disconnected"), title: "Wi-Fi", detail: T("연결 해제됨", "Disconnected"))
+                self.post(symbol: "network", tint: .gray, short: T("해제됨", "Disconnected"), title: "VPN", detail: T("연결 해제됨", "Disconnected"))
             }
         }
-
-        if new.vpnName != before.vpnName, settings.netVPN {
-            if let name = new.vpnName {
-                post(symbol: "network", tint: .blue, short: T("연결됨", "Connected"), title: "VPN", detail: name)
-            } else {
-                post(symbol: "network", tint: .gray, short: T("해제됨", "Disconnected"), title: "VPN", detail: T("연결 해제됨", "Disconnected"))
-            }
-        }
+        vpnWork = work
+        let wait = connectionShownUntil.timeIntervalSinceNow
+        if wait > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.2, execute: work) } else { work.perform() }
     }
 
     /// 컴팩트: 아이콘 + 짧은 단어(켜짐/꺼짐/연결됨/해제됨)만.

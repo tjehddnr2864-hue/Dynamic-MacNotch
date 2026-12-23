@@ -125,6 +125,12 @@ extension AppDelegate {
             case let c where c.hasPrefix("vpnsim:"):   // 개발용: VPN 연결 흉내 (vpnsim:이름, vpnsim: 는 해제)
                 NetworkMonitor.debugVPNName = String(c.dropFirst(7))
                 self.network.debugEvaluate()
+            case let c where c.hasPrefix("netsim:"):   // 개발용: 네트워크 상태 흉내 (netsim:on+linked+online+hotspot+ssid=이름+vpn=이름, netsim: 는 실제 상태)
+                let parts = c.dropFirst(7).split(separator: "+").map(String.init)
+                func value(_ key: String) -> String? { parts.first { $0.hasPrefix(key + "=") }.map { String($0.dropFirst(key.count + 1)) } }
+                NetworkMonitor.debugState = parts.isEmpty ? nil : NetworkState(wifiOn: parts.contains("on"), ssid: value("ssid"), wifiLinked: parts.contains("linked"),
+                                                                               vpnName: value("vpn"), hotspot: parts.contains("hotspot"), online: parts.contains("online"))
+                self.network.debugEvaluate()
             case let c where c.hasPrefix("vpncountry:"):   // 개발용: 국가 조회 결과 지정 (신호는 보내지 않음, vpncountry: 는 조회 실패)
                 NetworkMonitor.debugCountry = String(c.dropFirst(11))
             case let c where c.hasPrefix("devover:"):   // 개발용: 화면 좌표(왼쪽 위 기준 "x,y") 아래 내용이 스크롤되는지 파일로

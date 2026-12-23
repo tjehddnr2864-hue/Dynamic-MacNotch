@@ -104,6 +104,35 @@ enum SettingsProbe {
         check(!NetworkMonitor.isNoise(key: "State:/Network/Interface"), "network: the interface list is not noise")
         check(!NetworkMonitor.isNoise(interface: "apple0") && NetworkMonitor.isNoise(interface: "ap1"), "network: only whole names match")
 
+        // 네트워크: 상태가 차례로 바뀔 때의 알림 (shown: '연결된 네트워크 없음'이 뜬 시점)
+        func net(_ ssid: String?, linked: Bool = true, online: Bool = true, on: Bool = true, hotspot: Bool = false, vpn: String? = nil) -> NetworkState {
+            NetworkState(wifiOn: on, ssid: ssid, wifiLinked: linked, vpnName: vpn, hotspot: hotspot, online: online)
+        }
+        func alerts(_ states: [NetworkState], shownAfter: Int? = nil) -> [NetworkChange.Alert] {
+            var change = NetworkChange(), out: [NetworkChange.Alert] = []
+            for i in 1..<states.count {
+                out += change.alerts(from: states[i - 1], to: states[i])
+                if shownAfter == i { change.offlineShown() }
+            }
+            return out
+        }
+        let a = net("A"), down = net(nil, linked: false, online: false)
+        check(alerts([a, net("B", online: false), net("B")], shownAfter: 1) == [.checkOffline, .wifiConnected("B")], "network: new name first, internet later")
+        check(alerts([a, net("B", online: false), net("B")]) == [.checkOffline, .wifiConnected("B")], "network: switched before the offline card")
+        check(alerts([a, down, net("B", online: false), net("B")], shownAfter: 1) == [.checkOffline, .wifiConnected("B")], "network: one alert after a slow switch")
+        check(alerts([a, net("B")]) == [.wifiConnected("B")], "network: switched without losing internet")
+        check(alerts([a, down, a], shownAfter: 1) == [.checkOffline, .wifiConnected("A")], "network: back on the same network after the card")
+        check(alerts([a, down, a]) == [.checkOffline], "network: a short drop on the same network stays quiet")
+        check(alerts([a, net(nil)]).isEmpty, "network: an unreadable name is not a new connection")
+        check(alerts([net(nil), down, net(nil)]) == [.checkOffline, .wifiConnected(nil)], "network: switch without a readable name")
+        check(alerts([a, down, net(nil, linked: false)], shownAfter: 1) == [.checkOffline, .otherConnected], "network: back over a cable")
+        check(alerts([net("H", hotspot: true), net("B", online: false), net("B")], shownAfter: 1) == [.checkOffline, .wifiConnected("B")], "network: hotspot to Wi-Fi")
+        check(alerts([a, down, net("H", hotspot: true)], shownAfter: 1) == [.checkOffline, .hotspotConnected("H")], "network: Wi-Fi to hotspot")
+        check(alerts([a, down, net(nil, linked: false, online: false, on: false)]) == [.checkOffline, .wifiPower(false)], "network: Wi-Fi turned off while offline")
+        check(alerts([a, net(nil, linked: false, online: false, on: false)]) == [.wifiPower(false)], "network: turning Wi-Fi off is not an outage")
+        check(alerts([net("A", vpn: "V"), down, net("B")]) == [.checkOffline, .wifiConnected("B"), .vpn(from: "V", to: nil)], "network: VPN lost in a switch")
+        check(alerts([a, net("A", vpn: "V"), a]) == [.vpn(from: nil, to: "V"), .vpn(from: "V", to: nil)], "network: VPN on and off")
+
         // 순서 정리: 없어진 항목은 빼고, 새 항목은 기본 순서의 바로 앞 항목 뒤에
         let home = AppSettings.defaultHomeOrder, live = AppSettings.defaultPersistentOrder
         check(AppSettings.fixedHomeOrder([]) == home, "home order: empty → default")
