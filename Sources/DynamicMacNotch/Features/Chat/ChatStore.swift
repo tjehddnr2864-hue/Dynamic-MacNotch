@@ -46,6 +46,8 @@ final class ChatStore: ObservableObject {
     @Published private(set) var error: ChatError?
     /// 마지막 답변이 출력 한도에 걸려 잘렸는지
     @Published private(set) var truncated = false
+    /// 마지막 저장이 실패했는지 (디스크 부족 등). 이동안에는 대화를 메모리에서 내리거나 다른 채팅으로 바꾸지 않는다
+    @Published private(set) var saveFailed = false
     @Published private(set) var showList = false
     @Published private(set) var summaries: [ChatSummary] = []
     /// 보내기 전 첨부 (입력 칸 위 칩)
@@ -221,9 +223,9 @@ final class ChatStore: ObservableObject {
         unloadWork = nil
         let keepAnswer = opensAnswerNext
         opensAnswerNext = false
-        if settings.chatReopen == .fresh, !keepAnswer, !isStreaming {
+        saveTitleNow()
+        if settings.chatReopen == .fresh, !keepAnswer, !isStreaming, retryFailedSave() {
             // 처음 화면: 입력 칸만. 지난 채팅은 파일에 남아 있어 목록에서 열 수 있다 (쓰던 글은 그대로 둔다)
-            saveTitleNow()
             startEmpty()
             loaded = true
             showList = false
@@ -242,15 +244,16 @@ final class ChatStore: ObservableObject {
     func pageDisappeared() {
         visibleCount = max(0, visibleCount - 1)
         saveTitleNow()
+        retryFailedSave()
         scheduleUnload()
     }
 
     private func scheduleUnload() {
         unloadWork?.cancel()
         unloadWork = nil
-        guard !visible, !isStreaming, loaded else { return }
+        guard !visible, !isStreaming, loaded, !saveFailed else { return }   // 저장하지 못한 대화는 메모리에 남겨 둔다
         let work = DispatchWorkItem { [weak self] in
-            guard let self, !self.visible, !self.isStreaming else { return }
+            guard let self, !self.visible, !self.isStreaming, !self.saveFailed else { return }
             self.loaded = false
             self.entries = []
             self.summaries = []
@@ -541,6 +544,7 @@ final class ChatStore: ObservableObject {
     func newChat() {
         guard !isStreaming else { return }
         saveTitleNow()
+        guard retryFailedSave() else { return }
         startEmpty()
         error = nil
         truncated = false
@@ -555,6 +559,7 @@ final class ChatStore: ObservableObject {
         summaries = []
         guard id != currentID else { return }
         saveTitleNow()
+        guard retryFailedSave() else { return }
         guard let record = Self.read(id) else {
             reloadList()
             return
@@ -571,6 +576,7 @@ final class ChatStore: ObservableObject {
         if id == currentID, !isStreaming {
             titleSaveWork?.cancel()
             titleSaveWork = nil
+            setSaveFailed(false)
             newChat()
         }
         summaries.removeAll { $0.id == id }
@@ -590,6 +596,7 @@ final class ChatStore: ObservableObject {
         titleSaveWork?.cancel()
         titleSaveWork = nil
         opensAnswerNext = false
+        setSaveFailed(false)
         startEmpty()
         setDraft("")
         error = nil
@@ -631,12 +638,24 @@ final class ChatStore: ObservableObject {
 
     // MARK: - 파일
 
+    private func setSaveFailed(_ failed: Bool) {
+        if saveFailed != failed { saveFailed = failed }
+    }
+
+    /// 지난 저장이 실패했으면 다시 해 본다. 반환: 잃을 대화가 없는지
+    @discardableResult
+    private func retryFailedSave() -> Bool {
+        if saveFailed { save() }
+        return !saveFailed
+    }
+
     private func save() {
         // 질문이 없는 채팅은 남기지 않는다 (답을 못 받고 첫 질문을 되돌린 경우 포함)
         guard !entries.isEmpty else {
             try? FileManager.default.removeItem(at: Self.file(currentID))
             try? FileManager.default.removeItem(at: ChatFiles.folder(currentID))
             summaries.removeAll { $0.id == currentID }
+            setSaveFailed(false)
             return
         }
         let now = Date()
@@ -648,9 +667,11 @@ final class ChatStore: ObservableObject {
         let manager = FileManager.default
         try? manager.createDirectory(at: Self.folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try? manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: Self.folder.path)   // 이미 있던 폴더도
-        if let data = try? JSONEncoder().encode(record), (try? data.write(to: Self.file(currentID), options: .atomic)) != nil {
-            try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Self.file(currentID).path)
+        guard Self.write(record) else {
+            setSaveFailed(true)
+            return
         }
+        setSaveFailed(false)
         UserDefaults.standard.set(currentID.uuidString, forKey: Self.currentKey)
         if showList {
             summaries.removeAll { $0.id == currentID }
@@ -659,9 +680,11 @@ final class ChatStore: ObservableObject {
     }
 
     /// 지금 열려 있지 않은 채팅의 파일을 고쳐 쓴다 (권한 600 유지)
-    private static func write(_ record: ChatRecord) {
-        guard let data = try? JSONEncoder().encode(record), (try? data.write(to: file(record.id), options: .atomic)) != nil else { return }
+    @discardableResult
+    private static func write(_ record: ChatRecord) -> Bool {
+        guard let data = try? JSONEncoder().encode(record), (try? data.write(to: file(record.id), options: .atomic)) != nil else { return false }
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file(record.id).path)
+        return true
     }
 
     private static func read(_ id: UUID) -> ChatRecord? {

@@ -17,7 +17,7 @@ enum ImageTool {
 
     static func runHelper(_ op: Op) -> Never {
         let input = FileHandle.standardInput.readDataToEndOfFile()
-        if let out = convert(input, op) { FileHandle.standardOutput.write(out) }
+        if let out = convert(input, op) { try? FileHandle.standardOutput.write(contentsOf: out) }
         exit(0)
     }
 

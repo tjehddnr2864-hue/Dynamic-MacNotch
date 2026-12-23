@@ -115,7 +115,7 @@ enum AgentLive {
         if source == .antigravity {
             let name = input["hookEventName"] as? String ?? ""
             let reply = name == "PreToolUse" ? "{\"decision\":\"allow\"}" : name == "Stop" ? "{\"decision\":\"stop\"}" : "{}"
-            FileHandle.standardOutput.write(Data((reply + "\n").utf8))
+            try? FileHandle.standardOutput.write(contentsOf: Data((reply + "\n").utf8))
         }
         // 노치 채팅이 띄운 CLI는 알리지 않는다
         guard ProcessInfo.processInfo.environment["DMN_CHAT"] == nil, let e = event(from: input, source: source) else { exit(0) }

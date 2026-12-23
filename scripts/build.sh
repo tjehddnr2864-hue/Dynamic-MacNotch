@@ -79,6 +79,14 @@ if [ "$ZIP" = 1 ]; then
   rm -f "$OUT"
   (cd build && ditto -c -k --keepParent "$NAME.app" "$(basename "$OUT")")
   (cd build && shasum -a 256 "$(basename "$OUT")" | tee "$(basename "$OUT").sha256")
+  rm -f "$OUT.sig"
+  # 서명이 없으면 앱이 이 zip으로 업데이트하지 않는다 / without the signature, installed apps refuse this update
+  if [ -n "${DMN_SIGN_KEY:-}" ]; then
+    scripts/sign-update.sh sign "$DMN_SIGN_KEY" "$VERSION" "$OUT"
+    scripts/sign-update.sh verify "$VERSION" "$OUT"
+  else
+    echo "주의: DMN_SIGN_KEY가 없어 서명하지 않음 / note: DMN_SIGN_KEY is not set; the zip is not signed" >&2
+  fi
 fi
 
 # 빌드 폴더의 앱이 설치된 앱 대신 열리지 않게 등록을 지운다 / keep macOS from launching the build copy instead of the installed app

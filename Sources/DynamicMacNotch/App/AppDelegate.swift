@@ -311,6 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             && center.transient == nil && center.persistentKinds.isDisjoint(with: busyKinds)
             && recording.startedAt == nil && call.state == .idle && !timer.isActive && !chat.isStreaming && chat.draft.isEmpty && chat.pending.isEmpty && chat.attaching == 0
             && lockScreen?.isLocked != true && helperProcess?.isRunning != true && !FilePicker.isRunning
+            && !memo.saveFailed && !chat.saveFailed && !translate.saveFailed   // 저장하지 못한 글은 다시 시작하면 사라진다
             && !media.testActive && !call.previewActive && screenshot.shot == nil
     }
 

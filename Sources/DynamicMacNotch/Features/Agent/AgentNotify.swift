@@ -84,7 +84,7 @@ enum AgentNotify {
             }
         case .antigravity:
             // 에이전트의 동작을 바꾸지 않는다: "continue"가 아닌 결정은 그대로 멈추게 한다
-            FileHandle.standardOutput.write(Data("{\"decision\":\"stop\"}\n".utf8))
+            try? FileHandle.standardOutput.write(contentsOf: Data("{\"decision\":\"stop\"}\n".utf8))
             guard let data = try? FileHandle.standardInput.readToEnd(), let event = antigravityStop(data) else { exit(0) }
             if let path = event.folder { folder = path }
             task = event.task

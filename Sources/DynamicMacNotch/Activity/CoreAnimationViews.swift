@@ -20,7 +20,10 @@ struct WaveformView: NSViewRepresentable {
 
 final class WaveformLayerView: NSView {
     private var bars: [CALayer] = []
-    private var playing: Bool?
+    private enum Motion { case stopped, still, moving }
+    private var motion: Motion?
+    /// 동작 줄이기를 켰을 때 재생 중에 보일 멈춘 막대 높이
+    private static let stillScales: [CGFloat] = [0.45, 0.8, 1.0, 0.65, 0.4]
     private static let durations: [CFTimeInterval] = [0.42, 0.55, 0.36, 0.61, 0.47]
     private static let offsets: [CFTimeInterval] = [0.0, 0.21, 0.12, 0.33, 0.07]
 
@@ -57,11 +60,13 @@ final class WaveformLayerView: NSView {
         CATransaction.setDisableActions(true)
         bars.forEach { $0.backgroundColor = color }
         CATransaction.commit()
-        guard playing != self.playing else { return }
-        self.playing = playing
+        let next: Motion = !playing ? .stopped : NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .still : .moving
+        guard next != motion else { return }
+        motion = next
         for (i, bar) in bars.enumerated() {
             bar.removeAllAnimations()
-            if playing {
+            switch next {
+            case .moving:
                 let a = CABasicAnimation(keyPath: "transform.scale.y")
                 a.fromValue = 0.3
                 a.toValue = 1.0
@@ -71,9 +76,13 @@ final class WaveformLayerView: NSView {
                 a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 a.beginTime = CACurrentMediaTime() + Self.offsets[i]
                 a.fillMode = .backwards
+                // 제한이 없으면 화면 주사율(120Hz)로 합성되어 재생하는 내내 WindowServer가 바쁘다
+                a.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
                 bar.add(a, forKey: "wave")
                 bar.transform = CATransform3DIdentity
-            } else {
+            case .still:
+                bar.transform = CATransform3DMakeScale(1, Self.stillScales[i], 1)
+            case .stopped:
                 bar.transform = CATransform3DMakeScale(1, 0.25, 1)
             }
         }

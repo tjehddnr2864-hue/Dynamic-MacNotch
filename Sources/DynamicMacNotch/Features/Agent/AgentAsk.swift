@@ -204,7 +204,7 @@ enum AgentAsk {
 
         if source == .antigravity {
             // 에이전트의 동작은 바꾸지 않는다 (기본 규칙대로)
-            FileHandle.standardOutput.write(Data("{\"decision\":\"allow\"}\n".utf8))
+            try? FileHandle.standardOutput.write(contentsOf: Data("{\"decision\":\"allow\"}\n".utf8))
             if arguments.contains("--answered") {
                 // 질문에 답했다 (PostToolUse): 노치의 알림을 지운다
                 center.postNotificationName(goneNote, object: "antigravity", userInfo: nil, deliverImmediately: true)
@@ -227,7 +227,7 @@ enum AgentAsk {
         func finish(_ text: String?) -> Never {
             try? FileManager.default.removeItem(at: requestFile(id))
             try? FileManager.default.removeItem(at: replyFile(id))
-            if let text { FileHandle.standardOutput.write(Data((text + "\n").utf8)) }
+            if let text { try? FileHandle.standardOutput.write(contentsOf: Data((text + "\n").utf8)) }
             exit(0)
         }
 

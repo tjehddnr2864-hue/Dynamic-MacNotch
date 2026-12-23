@@ -93,7 +93,7 @@ final class FilePickerDelegate: NSObject, NSApplicationDelegate {
         let response = panel.runModal()
         if response == .OK {
             let out = panel.urls.map(\.path).joined(separator: "\0")
-            FileHandle.standardOutput.write(Data(out.utf8))
+            try? FileHandle.standardOutput.write(contentsOf: Data(out.utf8))
         }
         exit(0)
     }

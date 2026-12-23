@@ -30,6 +30,8 @@ final class MemoStore: ObservableObject {
     /// 메모 목록 (목록을 펼쳤을 때만)
     @Published private(set) var summaries: [MemoSummary]?
     @Published var showList = false
+    /// 마지막 저장이 실패했는지 (디스크 부족 등). 이동안에는 메모를 메모리에서 내리거나 다른 메모로 바꾸지 않는다
+    @Published private(set) var saveFailed = false
 
     private var saveWork: DispatchWorkItem?
     private var unloadWork: DispatchWorkItem?
@@ -50,7 +52,10 @@ final class MemoStore: ObservableObject {
     func pageAppeared() {
         unloadWork?.cancel()
         unloadWork = nil
-        guard current == nil else { return }
+        guard current == nil else {
+            saveNow()   // 지난번에 저장하지 못했으면 다시
+            return
+        }
         let saved = UserDefaults.standard.string(forKey: Self.currentKey).flatMap(UUID.init)
         current = saved.flatMap(Self.read) ?? Self.newMemo()
         if showList { reloadList() }
@@ -61,10 +66,10 @@ final class MemoStore: ObservableObject {
         unloadWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
-            self.saveNow()
-            self.current = nil
-            self.summaries = nil
             self.unloadWork = nil
+            self.summaries = nil
+            guard self.saveNow() else { return }   // 저장하지 못한 글은 메모리에 남겨 둔다
+            self.current = nil
         }
         unloadWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.unloadDelay, execute: work)
@@ -96,34 +101,51 @@ final class MemoStore: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
     }
 
-    func saveNow() {
+    /// 반환: 잃을 내용이 없는지 (저장했거나 저장할 것이 없음)
+    @discardableResult
+    func saveNow() -> Bool {
         saveWork?.cancel()
         saveWork = nil
-        guard dirty, let m = current else { return }
+        guard dirty, let m = current else { return true }
+        let saved = Self.write(m)
+        if saveFailed == saved { saveFailed = !saved }
+        guard saved else { return false }
         dirty = false
         UserDefaults.standard.set(m.id.uuidString, forKey: Self.currentKey)
+        updateListEntry(m)
+        return true
+    }
+
+    private static func write(_ m: Memo) -> Bool {
+        let fm = FileManager.default, url = file(m.id)
         // 빈 메모는 남기지 않는다
         if m.isEmpty {
-            try? FileManager.default.removeItem(at: Self.file(m.id))
-        } else {
-            try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-            if let data = try? JSONEncoder().encode(m) { try? data.write(to: Self.file(m.id), options: .atomic) }
+            try? fm.removeItem(at: url)
+            return !fm.fileExists(atPath: url.path)
         }
-        updateListEntry(m)
+        do {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try JSONEncoder().encode(m).write(to: url, options: .atomic)
+            return true
+        } catch {
+            return false
+        }
     }
 
     // MARK: - 새 메모·불러오기·삭제
 
-    func createNew() {
-        saveNow()
+    /// 반환: 새 메모로 바꿨는지 (쓰던 글을 저장하지 못하면 그대로 둔다)
+    @discardableResult
+    func createNew() -> Bool {
+        guard saveNow() else { return false }
         let m = Self.newMemo()
         current = m
         UserDefaults.standard.set(m.id.uuidString, forKey: Self.currentKey)
+        return true
     }
 
     func open(_ id: UUID) {
-        guard id != current?.id else { return }
-        saveNow()
+        guard id != current?.id, saveNow() else { return }
         guard let m = Self.read(id) else { reloadList(); return }
         current = m
         UserDefaults.standard.set(id.uuidString, forKey: Self.currentKey)
@@ -133,6 +155,7 @@ final class MemoStore: ObservableObject {
         try? FileManager.default.removeItem(at: Self.file(id))
         if current?.id == id {
             dirty = false
+            saveFailed = false
             // 남은 메모 중 가장 최근 것, 없으면 새 메모
             let next = Self.loadSummaries().first.flatMap { Self.read($0.id) } ?? Self.newMemo()
             current = next

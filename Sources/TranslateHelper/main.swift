@@ -100,7 +100,7 @@ final class Runner: ObservableObject {
     private func send(_ reply: Reply) {
         guard var data = try? JSONEncoder().encode(reply) else { return }
         data.append(0x0A)
-        FileHandle.standardOutput.write(data)
+        try? FileHandle.standardOutput.write(contentsOf: data)
     }
 
     static func lang(_ code: String?) -> Locale.Language {

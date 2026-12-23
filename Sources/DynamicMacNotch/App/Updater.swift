@@ -3,7 +3,8 @@ import CryptoKit
 
 /// 자동 업데이트 (GitHub Releases).
 /// 실행 30초 뒤와 이후 하루 한 번 최신 릴리스를 확인하고, 새 버전이면 내려받아 검증한 뒤 교체·재실행한다.
-/// 검증: ① 릴리스에 함께 올린 SHA-256과 일치 ② 코드 서명 무결성 ③ 같은 번들 ID ④ 지금보다 높은 버전.
+/// 검증: ① 릴리스에 함께 올린 SHA-256과 일치 ② 제작자 서명(UpdateSignature, 압축을 풀기 전에) ③ 코드 서명 무결성
+/// ④ 같은 번들 ID ⑤ 릴리스에 적힌 버전이고 지금보다 높음.
 /// 하나라도 맞지 않으면 설치하지 않는다. 교체는 앱이 끝난 뒤 별도 셸이 하고, 실패하면 이전 앱을 되돌린다.
 final class Updater {
     static let shared = Updater()
@@ -79,7 +80,7 @@ final class Updater {
                 .flatMap(URL.init(string:))
                 .flatMap { $0.scheme == "https" ? $0 : nil }
         }
-        guard let zipURL = asset(".zip"), let shaURL = asset(".zip.sha256"),
+        guard let zipURL = asset(".zip"), let shaURL = asset(".zip.sha256"), let sigURL = asset(".zip.sig"),
               let shaText = download(shaURL).flatMap({ String(data: $0, encoding: .utf8) }),
               let expected = shaText.split(separator: " ").first.map({ String($0).lowercased() }),
               expected.count == 64 else {
@@ -91,6 +92,11 @@ final class Updater {
         // ① 체크섬
         let actual = SHA256.hash(data: zip).map { String(format: "%02x", $0) }.joined()
         guard actual == expected else { return .failed(T("체크섬이 일치하지 않습니다", "Checksum mismatch")) }
+        // ② 제작자 서명. 체크섬은 zip과 같은 곳에서 오므로 출처를 증명하지 못한다
+        guard let signature = download(sigURL).flatMap({ String(data: $0, encoding: .utf8) }),
+              UpdateSignature.isValid(signature, version: latest, sha256: actual) else {
+            return .failed(T("업데이트 서명을 확인하지 못했습니다", "Couldn't verify the update signature"))
+        }
 
         // 압축 풀기
         let work = FileManager.default.temporaryDirectory.appendingPathComponent("DynamicMacNotch-update-\(UUID().uuidString)")
@@ -103,12 +109,12 @@ final class Updater {
             return .failed(T("압축을 풀지 못했습니다", "Couldn't unpack the update"))
         }
         let newApp = work.appendingPathComponent(Bundle.main.bundleURL.lastPathComponent)
-        // ② 서명 무결성 ③ 같은 앱 ④ 더 높은 버전
+        // ③ 코드 서명 무결성 ④ 같은 앱 ⑤ 서명한 그 버전 (위에서 지금보다 높은지 확인함)
         guard run("/usr/bin/codesign", ["--verify", "--deep", "--strict", newApp.path]) == 0,
               let info = NSDictionary(contentsOf: newApp.appendingPathComponent("Contents/Info.plist")),
               info["CFBundleIdentifier"] as? String == Bundle.main.bundleIdentifier,
               let newVersion = info["CFBundleShortVersionString"] as? String,
-              Self.isNewer(newVersion, than: Self.currentVersion) else {
+              newVersion == latest else {
             return .failed(T("업데이트 파일 검증에 실패했습니다", "The update failed verification"))
         }
         // 설치 위치에 쓸 수 있어야 교체할 수 있다

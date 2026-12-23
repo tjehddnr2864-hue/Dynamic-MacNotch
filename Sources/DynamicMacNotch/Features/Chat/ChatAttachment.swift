@@ -225,7 +225,7 @@ enum ChatAttachTool {
         } catch {
             output.error = (error as? ChatAttachError)?.rawValue ?? ChatAttachError.unreadable.rawValue
         }
-        if let data = try? JSONEncoder().encode(output) { FileHandle.standardOutput.write(data) }
+        if let data = try? JSONEncoder().encode(output) { try? FileHandle.standardOutput.write(contentsOf: data) }
         exit(0)
     }
 

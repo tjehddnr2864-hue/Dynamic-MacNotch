@@ -56,7 +56,7 @@ struct ChatPage: View {
             return true
         }
         .onChange(of: showsAttachmentRow) { _, _ in reportExtra() }
-        .onChange(of: store.attachNotice) { _, _ in reportExtra() }
+        .onChange(of: notice) { _, _ in reportExtra() }
         .onAppear { store.pageAppeared() }
         .onChange(of: active) { _, isActive in
             if !isActive { stopEditing() }
@@ -224,7 +224,12 @@ struct ChatPage: View {
     private static let attachmentNoticeHeight: CGFloat = 15
 
     private var showsAttachmentRow: Bool {
-        !store.isStreaming && (!store.pending.isEmpty || store.attaching > 0 || store.attachNotice != nil)
+        !store.isStreaming && (!store.pending.isEmpty || store.attaching > 0 || notice != nil)
+    }
+
+    /// 입력 칸 위의 안내 한 줄 (첨부 문제, 없으면 저장 실패)
+    private var notice: String? {
+        store.attachNotice ?? (store.saveFailed ? T("저장하지 못했습니다. 저장 공간을 확인해 주세요.", "Couldn't save. Check your free storage.") : nil)
     }
 
     private var attachmentRow: some View {
@@ -240,7 +245,7 @@ struct ChatPage: View {
                 }
                 .frame(height: Self.attachmentRowHeight - 4)
             }
-            if let notice = store.attachNotice {
+            if let notice {
                 Text(notice)
                     .font(.system(size: 10))
                     .foregroundStyle(.orange)
@@ -326,7 +331,7 @@ struct ChatPage: View {
         var extra = inputHeightState.wrappedValue - ChatInputView.lineHeight
         if showsAttachmentRow {
             if !store.pending.isEmpty || store.attaching > 0 { extra += Self.attachmentRowHeight }
-            if store.attachNotice != nil { extra += Self.attachmentNoticeHeight }
+            if notice != nil { extra += Self.attachmentNoticeHeight }
         }
         setInputExtra(extra)
     }

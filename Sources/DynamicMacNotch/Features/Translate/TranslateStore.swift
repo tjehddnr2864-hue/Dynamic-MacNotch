@@ -130,6 +130,9 @@ final class TranslateStore: ObservableObject {
         recent = defaults.stringArray(forKey: Self.recentKey) ?? []
     }
 
+    /// 마지막 저장이 실패했는지 (디스크 부족 등)
+    private(set) var saveFailed = false
+
     var isEmpty: Bool { input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && output.isEmpty }
     var tooLong: Bool { input.count > Self.maxLength }
     var canTranslate: Bool { !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !tooLong && phase != .translating }
@@ -201,6 +204,7 @@ final class TranslateStore: ObservableObject {
         suggestion = nil
         entryID = nil
         lastDone = nil
+        saveFailed = false
         if phase != .translating { phase = .idle }
     }
 
@@ -317,7 +321,7 @@ final class TranslateStore: ObservableObject {
         outputStale = input != req.text
         detected = source == TranslateLanguages.auto ? req.source : nil
         lastDone = req
-        if policy().saves { saveCurrent() }
+        if policy().saves, !saveCurrent() { showSaveFailure() }
     }
 
     func fail(_ id: UUID, message: String?) {
@@ -341,8 +345,9 @@ final class TranslateStore: ObservableObject {
         } else if p.discards {
             // 지금 번역은 버린다. 자동 저장으로 방금 저장된 그 항목도 지운다.
             if p.saves, let id = entryID { remove(id) }
-        } else if !p.saves {
-            saveCurrent()
+        } else if !p.saves || saveFailed, !saveCurrent() {
+            showSaveFailure()   // 저장하지 못한 번역은 지우지 않는다
+            return
         }
         clearScreen()
     }
@@ -356,7 +361,11 @@ final class TranslateStore: ObservableObject {
     func open(_ id: UUID) {
         guard id != entryID else { return }
         let p = policy()
-        if !p.saves, !p.autoDelete, !p.discards { saveCurrent() }   // 기본: 다른 번역을 열기 전에 지금 번역을 목록에 남긴다
+        // 기본: 다른 번역을 열기 전에 지금 번역을 목록에 남긴다
+        if !p.saves || saveFailed, !p.autoDelete, !p.discards, !saveCurrent() {
+            showSaveFailure()
+            return
+        }
         guard let r = read(id) else { reloadList(); return }
         load(r)
     }
@@ -381,6 +390,7 @@ final class TranslateStore: ObservableObject {
 
     private func load(_ r: TranslationRecord) {
         cancel()
+        saveFailed = false
         input = r.input
         output = r.output
         outputStale = false
@@ -399,30 +409,39 @@ final class TranslateStore: ObservableObject {
     // MARK: - 파일
 
     /// 지금 화면의 번역을 저장한다 (입력·번역이 다 있을 때만)
-    private func saveCurrent() {
+    /// 반환: 잃을 번역이 없는지 (저장했거나 저장할 것이 없음)
+    @discardableResult
+    private func saveCurrent() -> Bool {
         // 실제로 번역한 글을 저장한다 (번역 뒤 입력을 고쳤어도 짝이 맞게)
-        guard let done = lastDone, !done.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !output.isEmpty else { return }
+        guard let done = lastDone, !done.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !output.isEmpty else { return true }
         if let id = entryID, let old = read(id), old.input == done.text, old.output == output,
-           old.source == done.source, old.target == done.target { return }   // 바뀐 것이 없으면 쓰지 않는다 (목록 순서 유지)
+           old.source == done.source, old.target == done.target { return true }   // 바뀐 것이 없으면 쓰지 않는다 (목록 순서 유지)
         let id = entryID ?? UUID()
         let record = TranslationRecord(id: id, input: done.text, output: output, source: done.source, target: done.target,
                                        auto: source == TranslateLanguages.auto, updated: Date())
-        write(record)
+        saveFailed = !write(record)
+        guard !saveFailed else { return false }
         entryID = id
         defaults.set(id.uuidString, forKey: Self.currentKey)
         trim()
         if showList { reloadList() }
+        return true
+    }
+
+    private func showSaveFailure() {
+        phase = .failed(T("저장하지 못했습니다. 저장 공간을 확인해 주세요.", "Couldn't save. Check your free storage."))
     }
 
     private func file(_ id: UUID) -> URL { folder.appendingPathComponent(id.uuidString + ".json") }
 
-    private func write(_ record: TranslationRecord) {
+    private func write(_ record: TranslationRecord) -> Bool {
         let fm = FileManager.default
         try? fm.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        guard let data = try? JSONEncoder().encode(record) else { return }
+        guard let data = try? JSONEncoder().encode(record) else { return false }
         let url = file(record.id)
-        try? data.write(to: url, options: .atomic)
+        guard (try? data.write(to: url, options: .atomic)) != nil else { return false }
         try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        return true
     }
 
     private func read(_ id: UUID) -> TranslationRecord? {

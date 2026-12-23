@@ -46,13 +46,20 @@ struct MemoPage: View {
                 }
                 .frame(height: 20)
                 iconButton("square.and.pencil", help: T("새 메모", "New Memo")) {
-                    store.createNew()
-                    startEditing(.title)
+                    if store.createNew() { startEditing(.title) }
                 }
                 iconButton(store.showList ? "sidebar.trailing" : "list.bullet", help: T("메모 목록", "Memo List"),
                            active: store.showList) {
                     withAnimation(.spring(response: 0.32, dampingFraction: 0.85)) { store.toggleList() }
                 }
+            }
+            if store.saveFailed {
+                Text(T("저장하지 못했습니다. 저장 공간을 확인해 주세요.", "Couldn't save. Check your free storage."))
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+                    .lineLimit(1)
+                    .padding(.leading, 2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             GeometryReader { geo in
                 HStack(spacing: 8) {

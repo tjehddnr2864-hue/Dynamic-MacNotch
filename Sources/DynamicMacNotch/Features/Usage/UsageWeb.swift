@@ -108,7 +108,7 @@ final class UsageFetchDelegate: NSObject, NSApplicationDelegate, WKNavigationDel
 
     private func finish() {
         let data = (try? JSONEncoder().encode(results)) ?? Data("{}".utf8)
-        FileHandle.standardOutput.write(data)
+        try? FileHandle.standardOutput.write(contentsOf: data)
         exit(0)
     }
 
