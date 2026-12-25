@@ -290,7 +290,8 @@ enum SettingsProbe {
         check(stopped?.status != 0 && Date().timeIntervalSince(slow) < 5, "subprocess: stopped at the limit")
         check(Subprocess.run(URL(fileURLWithPath: "/nonexistent"), [], limit: 1) == nil, "subprocess: missing program")
         // 다시 시작 명령: 이 앱이 만든 값이 있어야 한다
-        check(Helper.isRestart("restart|" + Helper.token) && !Helper.isRestart("restart") && !Helper.isRestart("restart|") && !Helper.isRestart("restart|x"), "restart needs this app's token")
+        check(Helper.isRestart("restart|" + Helper.token) && !Helper.isRestart("restart") && !Helper.isRestart("restart|") && !Helper.isRestart("restart|x")
+              && Helper.reopensSettings("restart-settings|" + Helper.token) && !Helper.reopensSettings("restart|" + Helper.token) && !Helper.isRestart("restart-settings|x"), "restart needs this app's token")
         // 수식: 지나치게 깊으면 그리지 않는다. 긴 답변은 앞부분만.
         func nested(_ n: Int) -> String { String(repeating: "{", count: n) + "x" + String(repeating: "}", count: n) }
         func draws(_ s: String) -> Bool { MathTypesetter.render(s, display: true, fontSize: 12, color: .white, maxWidth: 300) != nil }

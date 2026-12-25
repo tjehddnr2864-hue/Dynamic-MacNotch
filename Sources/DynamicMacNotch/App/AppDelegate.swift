@@ -63,6 +63,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 켜지는 바로 그 순간 온 소식은 위에서 지워지지 않으므로 2분 뒤 한 번 더 (그 뒤로는 소식을 받을 때 가끔)
         DispatchQueue.main.asyncAfter(deadline: .now() + 120) { AgentChannel.sweep(AgentChannel.folder, olderThan: 60) }
         AgentAskStore.shared.start(center: center)
+        if CommandLine.arguments.contains(Helper.openSettingsArgument) { showSettings() }   // 언어를 바꾸고 다시 시작한 경우
         AgentLiveStore.shared.start(center: center)
         // 어느 디스플레이에서든 에이전트 작업 팝업을 열어 두었는지
         AgentLiveStore.shared.isViewing = { [weak self] in
@@ -238,7 +239,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             URLCache.shared.removeAllCachedResponses()
             ResourceSampler.shared.compact()
         }
-        MemoryGuard.shared.relaunch = { [weak self] in self?.restart() }
+        MemoryGuard.shared.relaunch = { [weak self] in self?.relaunch(openingSettings: false) }
         MemoryGuard.shared.isTransientlyLarge = { LiquidHUD.shared.isOnScreen }
         MemoryGuard.shared.start()
         Updater.shared.start()
@@ -281,7 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if let first = parts.first, let id = PreviewID(rawValue: first) {
                     self.featurePreview.run(id, style: parts.count > 1 ? AlertStyle(rawValue: parts[1]) : nil)
                 }
-            case let c where Helper.isRestart(c): self.restart()   // 이 앱이 띄운 설정 창만
+            case let c where Helper.isRestart(c): self.relaunch(openingSettings: Helper.reopensSettings(c))   // 이 앱이 띄운 설정 창만
             case "chatscleared": self.chat.storedChatsCleared()   // 파일이 실제로 지워졌을 때만 메모리에서 지운다
             case "translationscleared": self.translate.storedCleared()
             default:
@@ -322,7 +323,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: - 설정·권한 창 (별도 도우미 프로세스)
 
-    private var helperProcess: Process?
+    var helperProcess: Process?
 
     func showSettings() { openHelper("settings") }
 

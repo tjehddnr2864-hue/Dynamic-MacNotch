@@ -62,14 +62,27 @@ extension AppDelegate {
     @objc private func checkForUpdates() { Updater.shared.check(userInitiated: true) }
 
     /// 오류·충돌이 의심될 때 사용자가 직접 앱을 다시 시작한다 (노치 우클릭 · 메뉴바 아이콘 메뉴).
-    @objc func restart() {
+    @objc func restart() { relaunch(openingSettings: false) }
+
+    func relaunch(openingSettings: Bool) {
         let path = Bundle.main.bundlePath
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/bin/sh")
         // 현재 프로세스가 완전히 끝난 뒤 다시 연다 (어댑터 등 하위 프로세스도 함께 정리됨)
         // 경로는 셸 문자열에 끼워 넣지 않고 인자($1, $2)로 넘긴다 (경로에 따옴표·$ 등이 있어도 안전)
-        task.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.1; done; open \"$2\"",
-                          "sh", String(ProcessInfo.processInfo.processIdentifier), path]
+        // 설정 창(도우미)도 같은 앱이라, 남아 있으면 open이 새로 켜지 않고 그쪽을 앞으로 가져온다. 최대 3초 기다린다.
+        let helper = helperProcess.map { String($0.processIdentifier) } ?? ""
+        var arguments = openingSettings ? [Helper.openSettingsArgument] : []
+        var open = "open"
+        #if DEV
+        if CommandLine.arguments.contains("--dev-run") { arguments.append("--dev-run"); open = "open -n" }   // 없으면 설치된 앱이 대신 열린다
+        #endif
+        let script = """
+        while kill -0 "$1" 2>/dev/null; do sleep 0.1; done
+        n=0; while [ -n "$2" ] && kill -0 "$2" 2>/dev/null && [ $n -lt 30 ]; do sleep 0.1; n=$((n+1)); done
+        p="$3"; shift 3; \(open) "$p" --args "$@"
+        """
+        task.arguments = ["-c", script, "sh", String(ProcessInfo.processInfo.processIdentifier), helper, path] + arguments
         try? task.run()
         NSApp.terminate(nil)
     }

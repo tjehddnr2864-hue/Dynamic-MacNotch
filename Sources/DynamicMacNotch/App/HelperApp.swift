@@ -24,9 +24,14 @@ enum Helper {
     static var environment: [String: String] {
         ProcessInfo.processInfo.environment.merging([tokenKey: token]) { $1 }
     }
-    static func isRestart(_ command: String) -> Bool { command == "restart|" + token }
+    static func isRestart(_ command: String) -> Bool { command == "restart|" + token || reopensSettings(command) }
+    static func reopensSettings(_ command: String) -> Bool { command == "restart-settings|" + token }
+    /// 다시 시작한 앱이 설정 창을 바로 열게 하는 실행 인자
+    static let openSettingsArgument = "--open-settings"
     /// 도우미가 본 앱에 다시 시작을 부탁한다
-    static func requestRestart() { sendToMain("restart|" + (ProcessInfo.processInfo.environment[tokenKey] ?? "")) }
+    static func requestRestart(reopenSettings: Bool = false) {
+        sendToMain((reopenSettings ? "restart-settings|" : "restart|") + (ProcessInfo.processInfo.environment[tokenKey] ?? ""))
+    }
 
     static func mode(from arguments: [String]) -> String? {
         arguments.first { $0.hasPrefix("--helper=") }.map { String($0.dropFirst("--helper=".count)) }

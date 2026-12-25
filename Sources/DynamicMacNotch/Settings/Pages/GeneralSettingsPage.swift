@@ -6,6 +6,7 @@ struct GeneralSettingsPage: View {
 
     /// 이 설정 창이 열릴 때의 언어 (바뀌었는지 비교용)
     private static let launchLanguage = AppSettings.shared.language
+    private let confirmRestartState = State(initialValue: false)
 
     var body: some View {
         SettingsForm {
@@ -15,10 +16,7 @@ struct GeneralSettingsPage: View {
                     HStack {
                         footnote(T("다시 시작하면 적용됩니다.", "Applies after restarting the app."))
                         Spacer()
-                        Button(T("지금 다시 시작", "Restart Now")) {
-                            Helper.requestRestart()
-                            NSApp.terminate(nil)   // 설정 창(도우미)도 닫는다
-                        }
+                        Button(T("지금 다시 시작", "Restart Now"), action: restart)
                     }
                 }
                 Toggle(T("메뉴바 아이콘", "Menu bar icon"), isOn: $settings.showStatusItem)
@@ -37,8 +35,33 @@ struct GeneralSettingsPage: View {
                 Toggle(T("설정 열면 Dock에 표시", "Show in Dock while open"), detail: T("설정 창을 닫으면 Dock에서 사라집니다.", "Leaves the Dock when you close Settings."), isOn: $settings.settingsInDock)
             }
         }
+        // 켤 때의 언어로 되돌린 경우에는 묻지 않는다
+        .onChange(of: settings.language) { _, new in confirmRestartState.wrappedValue = new != Self.launchLanguage }
+        .alert(T("앱을 다시 시작할까요?", "Restart the app?"), isPresented: confirmRestartState.projectedValue) {
+            Button(T("다시 시작", "Restart"), action: restart)
+            Button(T("나중에", "Later"), role: .cancel) {}
+        } message: {
+            Text(T("바꾼 언어는 앱을 다시 시작하면 적용됩니다. 설정 창은 잠깐 닫혔다가 다시 열립니다.", "The new language applies after a restart. The Settings window closes briefly and opens again."))
+        }
+        #if DEV
+        // 개발용: DMN_LANG_TEST=<언어>면 언어를 바꾼 것처럼, 끝에 :restart가 붙으면 3초 뒤 '다시 시작'까지 (저장된 언어를 바꾸므로 되돌릴 것)
+        .onAppear {
+            guard let test = ProcessInfo.processInfo.environment["DMN_LANG_TEST"]?.split(separator: ":"),
+                  let language = test.first.flatMap({ AppLanguage(rawValue: String($0)) }) else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { settings.language = language }
+            if test.count > 1 { DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: restart) }
+        }
+        #endif
     }
 
+    /// 본 앱을 다시 시작하고, 켜지면 설정 창을 다시 연다
+    private func restart() {
+        Helper.requestRestart(reopenSettings: true)
+        // 이 설정 창(도우미)은 옛 언어라 닫는다. 확인 창이 붙어 있으면 terminate가 기다리므로 먼저 떼고, 그래도 안 끝나면 바로 끝낸다.
+        for window in NSApp.windows { if let sheet = window.attachedSheet { window.endSheet(sheet) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { NSApp.terminate(nil) }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { exit(0) }
+    }
 }
 
 /// 노치 조작: 누르기·호버·햅틱, 일회성 알림의 기본 표시 시간 (예전에는 일반 페이지에 있었다)
