@@ -53,6 +53,8 @@ final class AppSettings: ObservableObject {
     @Setting("fullscreenCompact", default: false) var fullscreenCompact: Bool
     /// 전체 화면 앱이 떠 있는 디스플레이에서는 노치를 끄고, 전체 화면이 끝나면 되돌린다 (다른 디스플레이는 그대로)
     @Setting("fullscreenHide", default: false) var fullscreenHide: Bool
+    /// 화면 공유·녹화·스크린샷에 이 앱의 노치 창을 넣지 않는다 (개인정보)
+    @Setting("hideFromCapture", default: false) var hideFromCapture: Bool
     @Setting("alertScope", default: AlertScope.main) var alertScope: AlertScope
     /// 중요한 알림은 노치를 켠 모든 디스플레이에 보인다
     @Setting("criticalAlertsEnabled", default: true) var criticalAlertsEnabled: Bool
@@ -366,10 +368,6 @@ final class AppSettings: ObservableObject {
         // 반대편이 기본값으로 풀려 있던 경우 그 값도 함께 저장해 화면과 저장값을 맞춘다
         if content == .resource { if left { resourceRight = slots.right } else { resourceLeft = slots.left } }
         else { if left { bothRight = slots.right } else { bothLeft = slots.left } }
-    }
-
-    var monitorExpandContent: MonitorContent? {
-        MonitorLayout.expandContent(monitorExpand, content: effectiveMonitorContent, aiOn: monitorAIOn, resourceOn: monitorResourceOn)
     }
 
     // MARK: - AI 사용량

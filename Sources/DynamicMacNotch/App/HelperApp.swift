@@ -17,6 +17,17 @@ enum Helper {
                                                                      userInfo: nil, deliverImmediately: true)
     }
 
+    // 분산 알림은 다른 앱도 보낼 수 있다. 다시 시작은 본 앱이 띄운 도우미만 부탁할 수 있게, 실행할 때마다 새로 만든 값을 함께 보낸다.
+    private static let tokenKey = "DMN_HELPER_TOKEN"
+    /// 본 앱이 만든 값 (도우미에게만 환경 변수로 건넨다)
+    static let token = UUID().uuidString
+    static var environment: [String: String] {
+        ProcessInfo.processInfo.environment.merging([tokenKey: token]) { $1 }
+    }
+    static func isRestart(_ command: String) -> Bool { command == "restart|" + token }
+    /// 도우미가 본 앱에 다시 시작을 부탁한다
+    static func requestRestart() { sendToMain("restart|" + (ProcessInfo.processInfo.environment[tokenKey] ?? "")) }
+
     static func mode(from arguments: [String]) -> String? {
         arguments.first { $0.hasPrefix("--helper=") }.map { String($0.dropFirst("--helper=".count)) }
     }
@@ -282,9 +293,6 @@ final class HelperDelegate: NSObject, NSApplicationDelegate {
         }
         #endif
         if let window { bringToFront(window) }
-        #if DEV
-        if let window { PresentLog.start(window) }
-        #endif
         // 투명 창의 그림자는 그려진 모양(둥근 모서리)을 따라 다시 계산해야 한다
         DispatchQueue.main.async { window?.invalidateShadow() }
     }
@@ -369,60 +377,3 @@ private final class HelperPanel: NSPanel {
     /// 패널은 Esc로 닫히지만 설정 창은 닫히지 않게 둔다
     override func cancelOperation(_ sender: Any?) {}
 }
-
-#if DEV
-/// 개발용: 설정 창이 앞에 오는지 60초 동안 기록한다 ($TMPDIR/dmn-present.txt). 앱 이름과 창 크기만 남기고 제목·내용은 남기지 않는다.
-enum PresentLog {
-    private static var path: String { NSTemporaryDirectory() + "dmn-present.txt" }
-    private static var monitors: [Any] = []
-    private static var last = ""
-    private static var started = Date()
-
-    static func write(_ line: String) {
-        if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
-        guard let h = FileHandle(forWritingAtPath: path) else { return }
-        h.seekToEndOfFile()
-        h.write(Data((String(format: "%.2f ", Date().timeIntervalSince(started)) + line + "\n").utf8))
-        h.closeFile()
-    }
-
-    private static func windows(at point: CGPoint? = nil) -> String {
-        let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
-        return list.filter { w in
-            guard let d = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: d) else { return false }
-            return point.map(r.contains) ?? (r.width > 200 && r.height > 200)
-        }.prefix(5).map { w in
-            let r = CGRect(dictionaryRepresentation: w[kCGWindowBounds as String] as! NSDictionary) ?? .zero
-            return "\(w[kCGWindowOwnerName as String] ?? "?")#\(w[kCGWindowOwnerPID as String] ?? 0)@\(w[kCGWindowLayer as String] ?? 0):\(Int(r.width))x\(Int(r.height))"
-        }.joined(separator: " > ")
-    }
-
-    static func start(_ window: NSWindow) {
-        monitors.forEach(NSEvent.removeMonitor)
-        monitors = []
-        started = Date()
-        last = ""
-        write("=== open \(Date()) pid=\(getpid())")
-        let state = { [weak window] in
-            "active=\(NSApp.isActive) key=\(window?.isKeyWindow ?? false) level=\(window?.level.rawValue ?? -1) front=\(NSWorkspace.shared.frontmostApplication?.localizedName ?? "-") menubar=\(NSWorkspace.shared.menuBarOwningApplication?.localizedName ?? "-")"
-        }
-        for i in 0...300 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + Double(i) * 0.2) {
-                let line = state() + " | " + windows()
-                if line != last { last = line; write(line) }
-            }
-        }
-        let point = { () -> CGPoint in
-            let m = NSEvent.mouseLocation
-            return CGPoint(x: m.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - m.y)
-        }
-        if let m = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown], handler: { e in
-            write("CLICK-IN window=\(e.windowNumber == window.windowNumber) \(state()) | \(windows(at: point()))")
-            return e
-        }) { monitors.append(m) }
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown], handler: { _ in
-            write("CLICK-OUT \(state()) | \(windows(at: point()))")
-        }) { monitors.append(m) }
-    }
-}
-#endif

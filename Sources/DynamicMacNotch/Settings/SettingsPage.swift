@@ -13,7 +13,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    var group: SettingsGroup { SettingsGroup.allCases.first { $0.pages.contains(self) } ?? .app }
 
     var title: String {
         switch self {

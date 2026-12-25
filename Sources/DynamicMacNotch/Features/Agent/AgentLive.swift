@@ -178,6 +178,9 @@ final class AgentLiveStore: ObservableObject {
     }
 
     private var cancellables = Set<AnyCancellable>()
+    private static let publishInterval: TimeInterval = 0.5
+    private var lastPublish = Date.distantPast
+    private var publishWork: DispatchWorkItem?
 
     func apply(source: AgentSource, session: String, phase: AgentLive.Phase, label: String, project: String, target: String?, now: Date = Date()) {
         let key = session.isEmpty ? project : session
@@ -283,8 +286,20 @@ final class AgentLiveStore: ObservableObject {
 
     static func stateText(_ s: Session) -> String { s.working ? T("작업 중", "Working") : T("생각 중", "Thinking") }
 
+    /// 바뀐 상태를 노치에 알린다. 에이전트가 쉬지 않고 일하면 0.5초에 한 번만 (매번 노치 전체를 다시 그리지 않게)
     private func publish() {
-        guard let center else { return }
+        guard let center, publishWork == nil else { return }
+        let wait = Self.publishInterval - Date().timeIntervalSince(lastPublish)
+        if wait > 0, !sessions.isEmpty {
+            let work = DispatchWorkItem { [weak self] in
+                self?.publishWork = nil
+                self?.publish()
+            }
+            publishWork = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: work)
+            return
+        }
+        lastPublish = Date()
         if sessions.isEmpty {
             timer?.invalidate()
             timer = nil

@@ -270,9 +270,10 @@ struct LockPlayerView: View {
 
     private func transport(size k: CGFloat) -> some View {
         HStack(spacing: 34 * k) {
-            CircleIcon(symbol: "backward.fill", size: 30 * k) { media.previous() }
-            CircleIcon(symbol: media.nowPlaying?.playing == true ? "pause.fill" : "play.fill", size: 38 * k) { media.togglePlayPause() }
-            CircleIcon(symbol: "forward.fill", size: 30 * k) { media.next() }
+            CircleIcon(symbol: "backward.fill", label: T("이전 곡", "Previous"), size: 30 * k) { media.previous() }
+            CircleIcon(symbol: media.nowPlaying?.playing == true ? "pause.fill" : "play.fill",
+                       label: media.nowPlaying?.playing == true ? T("일시정지", "Pause") : T("재생", "Play"), size: 38 * k) { media.togglePlayPause() }
+            CircleIcon(symbol: "forward.fill", label: T("다음 곡", "Next"), size: 30 * k) { media.next() }
         }
         .frame(maxWidth: .infinity)
         .matchedGeometryEffect(id: "transport", in: ns)

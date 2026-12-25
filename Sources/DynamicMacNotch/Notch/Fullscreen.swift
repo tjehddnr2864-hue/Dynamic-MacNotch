@@ -14,7 +14,6 @@ enum Fullscreen {
     struct Window {
         var layer: Int
         var owner: String
-        var name: String
         var frame: CGRect   // CG 좌표 (주 화면 왼쪽 위가 원점, 아래로 +)
     }
 
@@ -101,7 +100,6 @@ enum Fullscreen {
             guard let b = w[kCGWindowBounds as String] as? [String: CGFloat] else { return nil }
             return Window(layer: w[kCGWindowLayer as String] as? Int ?? 0,
                           owner: w[kCGWindowOwnerName as String] as? String ?? "",
-                          name: w[kCGWindowName as String] as? String ?? "",
                           frame: CGRect(x: b["X"] ?? 0, y: b["Y"] ?? 0, width: b["Width"] ?? 0, height: b["Height"] ?? 0))
         }
         // NSScreen(왼쪽 아래 원점) → CG(주 화면 왼쪽 위 원점)

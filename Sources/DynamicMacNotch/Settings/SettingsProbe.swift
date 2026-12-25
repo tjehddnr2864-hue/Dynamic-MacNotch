@@ -264,6 +264,40 @@ enum SettingsProbe {
         print("search: \(index.count) entries, \(String(format: "%.2f", perQuery * 1000)) ms per query")
         check(perQuery < 0.02, "search answers within 20 ms per keystroke")
 
+        // 메모 목록: 읽을 수 없는 파일을 따로 센다. 가사 저장: 최근 것만, 예전 이름은 지운다.
+        let fm = FileManager.default
+        let temp = fm.temporaryDirectory.appendingPathComponent("dmn-probe-" + UUID().uuidString)
+        try? fm.createDirectory(at: temp, withIntermediateDirectories: true)
+        let good = Memo(id: UUID(), title: "t", body: "b", updated: Date())
+        try? JSONEncoder().encode(good).write(to: temp.appendingPathComponent(good.id.uuidString + ".json"))
+        try? Data("{broken".utf8).write(to: temp.appendingPathComponent(UUID().uuidString + ".json"))
+        let memos = MemoStore.load(temp)
+        check(memos.summaries.map(\.id) == [good.id] && memos.unreadable.count == 1, "memos: a damaged file is counted, not dropped")
+        LyricsProvider.pruneDisk(temp)
+        check((try? fm.contentsOfDirectory(atPath: temp.path))?.isEmpty == true, "lyrics: old-style names are removed")
+        for i in 0..<5 {
+            let url = temp.appendingPathComponent(String(repeating: String(i), count: 64) + ".json")
+            fm.createFile(atPath: url.path, contents: Data("{}".utf8))
+            try? fm.setAttributes([.modificationDate: Date().addingTimeInterval(Double(i) * 10 - 100)], ofItemAtPath: url.path)
+        }
+        LyricsProvider.pruneDisk(temp, limit: 2)
+        check(((try? fm.contentsOfDirectory(atPath: temp.path)) ?? []).map { $0.prefix(1) }.sorted() == ["3", "4"], "lyrics: only the newest are kept")
+        try? fm.removeItem(at: temp)
+        // 실행 도우미: 큰 입출력, 제한 시간, 없는 파일
+        let big = Data(repeating: 65, count: 3_000_000)
+        check(Subprocess.run(URL(fileURLWithPath: "/bin/cat"), [], input: big, limit: 10)?.output == big, "subprocess: large input and output")
+        let slow = Date(), stopped = Subprocess.run(URL(fileURLWithPath: "/bin/sleep"), ["20"], limit: 1)
+        check(stopped?.status != 0 && Date().timeIntervalSince(slow) < 5, "subprocess: stopped at the limit")
+        check(Subprocess.run(URL(fileURLWithPath: "/nonexistent"), [], limit: 1) == nil, "subprocess: missing program")
+        // 다시 시작 명령: 이 앱이 만든 값이 있어야 한다
+        check(Helper.isRestart("restart|" + Helper.token) && !Helper.isRestart("restart") && !Helper.isRestart("restart|") && !Helper.isRestart("restart|x"), "restart needs this app's token")
+        // 수식: 지나치게 깊으면 그리지 않는다. 긴 답변은 앞부분만.
+        func nested(_ n: Int) -> String { String(repeating: "{", count: n) + "x" + String(repeating: "}", count: n) }
+        func draws(_ s: String) -> Bool { MathTypesetter.render(s, display: true, fontSize: 12, color: .white, maxWidth: 300) != nil }
+        check(draws(nested(50)) && !draws(nested(20_000)) && !draws(String(repeating: "\\frac{", count: 20_000)), "math: very deep nesting is refused")
+        let long = ChatMarkdown.render(String(repeating: "abcd efgh. ", count: 30_000), maxWidth: 300)
+        check(long.length < ChatMarkdown.renderLimit + 200 && long.string.contains(T("너무 길어", "Too long")), "chat: a huge answer is cut on screen")
+
         withExtendedLifetime(bag) {}
         print("settings checks=\(checks) failures=\(failures.count)")
         failures.forEach { print("  FAIL", $0) }

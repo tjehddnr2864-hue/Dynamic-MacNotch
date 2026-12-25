@@ -16,7 +16,7 @@ struct GeneralSettingsPage: View {
                         footnote(T("다시 시작하면 적용됩니다.", "Applies after restarting the app."))
                         Spacer()
                         Button(T("지금 다시 시작", "Restart Now")) {
-                            Helper.sendToMain("restart")
+                            Helper.requestRestart()
                             NSApp.terminate(nil)   // 설정 창(도우미)도 닫는다
                         }
                     }

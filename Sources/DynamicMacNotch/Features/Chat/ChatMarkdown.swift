@@ -30,6 +30,17 @@ enum ChatMarkdown {
 
     /// 표시 폭 (수식이 이보다 넓으면 줄인다)
     static func render(_ markdown: String, maxWidth: CGFloat) -> NSAttributedString {
+        // 지나치게 긴 답변은 앞부분만 그린다 (모두 그리면 노치가 몇 초 멈춘다). 복사하면 전체가 복사된다.
+        guard markdown.utf16.count > renderLimit else { return renderAll(markdown, maxWidth: maxWidth) }
+        let output = NSMutableAttributedString(attributedString: renderAll(String(markdown.prefix(renderLimit)), maxWidth: maxWidth))
+        output.append(NSAttributedString(string: "\n\n" + T("너무 길어 여기까지만 보입니다. 복사 버튼을 누르면 전체가 복사됩니다.", "Too long to show in full. The copy button copies everything."),
+                                         attributes: [.font: NSFont.systemFont(ofSize: bodySize), .foregroundColor: NSColor.systemOrange]))
+        return output
+    }
+
+    static let renderLimit = 200_000
+
+    private static func renderAll(_ markdown: String, maxWidth: CGFloat) -> NSAttributedString {
         let (prepared, formulas) = extract(markdown)
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
         guard let parsed = try? AttributedString(markdown: prepared, options: options) else {

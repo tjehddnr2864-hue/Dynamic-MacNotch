@@ -79,18 +79,15 @@ final class BluetoothMonitor: NSObject {
         }
     }
 
+    /// 블루투스 기기 정보. 느린 명령이라 백그라운드에서만 부르고, 15초 안에 끝나지 않으면 멈춘다.
+    private static func profilerSections() -> [[String: Any]]? {
+        guard let data = Subprocess.run(URL(fileURLWithPath: "/usr/sbin/system_profiler"), ["SPBluetoothDataType", "-json"], limit: 15)?.output,
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return json["SPBluetoothDataType"] as? [[String: Any]]
+    }
+
     static func profilerSymbols() -> [String: String] {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
-        task.arguments = ["SPBluetoothDataType", "-json"]
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.standardError = FileHandle.nullDevice
-        guard (try? task.run()) != nil else { return [:] }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let sections = json["SPBluetoothDataType"] as? [[String: Any]] else { return [:] }
+        guard let sections = profilerSections() else { return [:] }
         var result: [String: String] = [:]
         for section in sections {
             for key in ["device_connected", "device_not_connected"] {
@@ -357,18 +354,7 @@ final class BluetoothMonitor: NSObject {
 
     /// AirPods·서드파티: system_profiler의 블루투스 정보 (느리므로 백그라운드에서만 호출).
     static func profilerBattery(address: String, name: String) -> Battery? {
-        let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
-        task.arguments = ["SPBluetoothDataType", "-json"]
-        let pipe = Pipe()
-        task.standardOutput = pipe
-        task.standardError = FileHandle.nullDevice
-        guard (try? task.run()) != nil else { return nil }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        task.waitUntilExit()
-
-        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let sections = json["SPBluetoothDataType"] as? [[String: Any]] else { return nil }
+        guard let sections = profilerSections() else { return nil }
         let wanted = normalize(address)
         for section in sections {
             guard let connected = section["device_connected"] as? [[String: Any]] else { continue }

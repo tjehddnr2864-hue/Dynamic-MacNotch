@@ -5,7 +5,7 @@ import SwiftUI
 struct HomePager: View {
     @ObservedObject var vm: DisplayNotchState
     let timer: TimerController
-    var pages: HomePages? = nil
+    let pages: HomePages
 
     var body: some View {
         ZStack {
@@ -42,21 +42,21 @@ struct HomePager: View {
         case .timer:
             TimerPage(timer: timer)
         case .camera:
-            if let pages { pages.camera } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
+            pages.camera
         case .usage:
-            if let pages { pages.usage } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
+            pages.usage
         case .memo:
-            if let pages { pages.memo } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
+            pages.memo
         case .calendar:
-            if let pages { pages.calendar } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
+            pages.calendar
         case .tray:
-            if let pages { pages.tray } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
+            pages.tray
         case .chat:
-            if let pages { pages.chat } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
+            pages.chat
         case .resource:
-            if let pages { pages.resource } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
+            pages.resource
         case .translate:
-            if let pages { pages.translate } else { PlaceholderPage(option: option, note: T("3단계에서 구현", "Not available")) }
+            pages.translate
         }
     }
 }
@@ -160,10 +160,11 @@ struct TimerPage: View {
                 }
                 .frame(width: 72, height: 72)
                 HStack(spacing: 12) {
-                    CircleButton(symbol: timer.isPaused ? "play.fill" : "pause.fill", tint: .orange, size: 30) {
+                    CircleButton(symbol: timer.isPaused ? "play.fill" : "pause.fill",
+                                 label: timer.isPaused ? T("계속", "Resume") : T("일시정지", "Pause"), tint: .orange, size: 30) {
                         timer.isPaused ? timer.resume() : timer.pause()
                     }
-                    CircleButton(symbol: "xmark", tint: .gray, size: 30) { timer.cancel() }
+                    CircleButton(symbol: "xmark", label: T("타이머 취소", "Cancel timer"), tint: .gray, size: 30) { timer.cancel() }
                 }
             }
         } else {
@@ -337,30 +338,5 @@ struct TimerDigitField: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSTextField, context: Context) {
         context.coordinator.parent = self
-    }
-}
-
-struct PlaceholderPage: View {
-    var option: HomeOption
-    var note: String
-
-    var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                Circle().fill(Color.white.opacity(0.08))
-                Image(systemName: option.symbol)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
-            }
-            .frame(width: 46, height: 46)
-            Text(option.title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.white)
-            Text(note)
-                .font(.system(size: 10.5))
-                .foregroundStyle(.white.opacity(0.5))
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-        }
     }
 }

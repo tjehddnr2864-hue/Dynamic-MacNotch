@@ -29,6 +29,8 @@ final class MemoStore: ObservableObject {
     @Published private(set) var current: Memo?
     /// 메모 목록 (목록을 펼쳤을 때만)
     @Published private(set) var summaries: [MemoSummary]?
+    /// 읽을 수 없는 메모 파일 (손상 등). 목록에 개수를 알리고 Finder에서 볼 수 있게 한다
+    @Published private(set) var unreadable: [URL] = []
     @Published var showList = false
     /// 마지막 저장이 실패했는지 (디스크 부족 등). 이동안에는 메모를 메모리에서 내리거나 다른 메모로 바꾸지 않는다
     @Published private(set) var saveFailed = false
@@ -124,8 +126,11 @@ final class MemoStore: ObservableObject {
             return !fm.fileExists(atPath: url.path)
         }
         do {
-            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            // 폴더와 파일 모두 이 사용자만 읽게 한다 (예전에 만든 폴더도 고친다)
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             try JSONEncoder().encode(m).write(to: url, options: .atomic)
+            try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+            try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
             return true
         } catch {
             return false
@@ -157,7 +162,7 @@ final class MemoStore: ObservableObject {
             dirty = false
             saveFailed = false
             // 남은 메모 중 가장 최근 것, 없으면 새 메모
-            let next = Self.loadSummaries().first.flatMap { Self.read($0.id) } ?? Self.newMemo()
+            let next = Self.load().summaries.first.flatMap { Self.read($0.id) } ?? Self.newMemo()
             current = next
             UserDefaults.standard.set(next.id.uuidString, forKey: Self.currentKey)
         }
@@ -170,7 +175,9 @@ final class MemoStore: ObservableObject {
     }
 
     private func reloadList() {
-        summaries = Self.loadSummaries()
+        let loaded = Self.load()
+        summaries = loaded.summaries
+        if unreadable != loaded.unreadable { unreadable = loaded.unreadable }
     }
 
     /// 저장할 때마다 파일을 모두 다시 읽지 않고 방금 쓴 메모의 줄만 맨 위로 고친다
@@ -192,14 +199,17 @@ final class MemoStore: ObservableObject {
         return try? JSONDecoder().decode(Memo.self, from: data)
     }
 
-    private static func loadSummaries() -> [MemoSummary] {
+    static func load(_ folder: URL = folder) -> (summaries: [MemoSummary], unreadable: [URL]) {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-        return files.filter { $0.pathExtension == "json" }
-            .compactMap { url -> MemoSummary? in
-                guard let data = try? Data(contentsOf: url), let m = try? JSONDecoder().decode(Memo.self, from: data) else { return nil }
-                return summary(of: m)
+        var summaries: [MemoSummary] = [], unreadable: [URL] = []
+        for url in files where url.pathExtension == "json" {
+            if let data = try? Data(contentsOf: url), let m = try? JSONDecoder().decode(Memo.self, from: data) {
+                summaries.append(summary(of: m))
+            } else {
+                unreadable.append(url)
             }
-            .sorted { $0.updated > $1.updated }
+        }
+        return (summaries.sorted { $0.updated > $1.updated }, unreadable.sorted { $0.path < $1.path })
     }
 
     private static func summary(of m: Memo) -> MemoSummary {

@@ -109,7 +109,7 @@ struct MediaPage: View {
 
     private func controls(_ np: NowPlaying) -> some View {
         HStack {
-            CircleIcon(symbol: "star.fill", size: 30,
+            CircleIcon(symbol: "star.fill", label: T("즐겨찾기", "Favorite"), size: 30,
                        tint: media.favorited == true ? .yellow : .white.opacity(media.favorited == nil ? 0.25 : 0.55)) {
                 media.toggleFavorite()
             }
@@ -117,12 +117,12 @@ struct MediaPage: View {
                 .animation(.easeOut(duration: 0.2), value: media.favorited)
                 .help(media.favorited == nil ? T("이 앱은 즐겨찾기를 지원하지 않습니다", "This app doesn't support favorites") : T("즐겨찾기", "Favorite"))
             Spacer()
-            CircleIcon(symbol: "backward.fill", size: 34) { media.previous() }
+            CircleIcon(symbol: "backward.fill", label: T("이전 곡", "Previous"), size: 34) { media.previous() }
             Spacer()
-            CircleIcon(symbol: np.playing ? "pause.fill" : "play.fill", size: 40) { media.togglePlayPause() }
+            CircleIcon(symbol: np.playing ? "pause.fill" : "play.fill", label: np.playing ? T("일시정지", "Pause") : T("재생", "Play"), size: 40) { media.togglePlayPause() }
                 .contentTransition(.symbolEffect(.replace))
             Spacer()
-            CircleIcon(symbol: "forward.fill", size: 34) { media.next() }
+            CircleIcon(symbol: "forward.fill", label: T("다음 곡", "Next"), size: 34) { media.next() }
             Spacer()
             OutputPickerButton(onLongPress: toggleVolume)
         }
@@ -163,6 +163,7 @@ struct VolumeRow: View {
             }
             .buttonStyle(.plain)
             .disabled(!enabled)
+            .accessibilityLabel(route.muted ? T("음소거 해제", "Unmute") : T("음소거", "Mute"))
         }, trailing: {
             Image(systemName: "speaker.wave.3.fill")
                 .font(.system(size: 11, weight: .semibold))
@@ -282,6 +283,8 @@ struct MarqueeText: View {
 
 struct CircleIcon: View {
     var symbol: String
+    /// VoiceOver가 읽을 이름
+    var label: String
     var size: CGFloat = 26
     var tint: Color = .white
     var action: () -> Void
@@ -295,6 +298,7 @@ struct CircleIcon: View {
         }
         .buttonStyle(.plain)
         .foregroundStyle(tint)
+        .accessibilityLabel(label)
     }
 }
 

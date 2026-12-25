@@ -220,6 +220,8 @@ final class TimerController: ObservableObject {
 
 struct CircleButton: View {
     var symbol: String
+    /// VoiceOver가 읽을 이름
+    var label: String
     var tint: Color
     var size: CGFloat = 30
     var action: () -> Void
@@ -233,5 +235,6 @@ struct CircleButton: View {
                 .background(tint.opacity(0.35), in: Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }

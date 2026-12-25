@@ -185,10 +185,17 @@ Korean and English. Settings → General → Language (System default / 한국�
   - **Coding agents** (Claude Code, Codex, Antigravity; only after you press Connect) never use the network from this app. Their hooks run this app briefly on your Mac. Your request, the agent's current step and its questions travel through files in `~/Library/Application Support/Dynamic MacNotch/` (`agent-events`, `agent-ask`) that only your account can read; only an ID goes over the system notification, each file is deleted as soon as it's read, and leftovers are cleared on launch. Passwords and tokens inside commands are masked in the notch.
   - **YouTube as a media source** reads the window and tab titles of the browser that's playing, with Accessibility permission, to tell YouTube from YouTube Music; the playback bar on the page is read the same way when the browser gives no position. Nothing is stored or sent.
   - **AI Chat** (off by default, only when you ask something): your question, recent messages from that chat, your answer instructions and any files you attach go to the company you chose (Anthropic, OpenAI or Google), which handles them under its own policies. The clipboard, screen and files are never sent on their own, only what you attach yourself. Photos are reduced to 1568 pixels and lose location data first. Web search, used only when needed, runs through that company's search tool. Links open only when you click them.
-- Data is stored in `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch/` (tray, agent hand-off files), `~/Library/Application Support/DynamicMacNotch/` (memos, chats, translations) and `~/Library/Caches/Dynamic MacNotch/` (lyrics cache). Delete all four to reset. Screenshots you drag or AirDrop from the card are written to a temporary file that's deleted after 10 minutes, or when the app quits.
+- Data is stored in `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch/` (tray, agent hand-off files), `~/Library/Application Support/DynamicMacNotch/` (memos, chats, translations) and `~/Library/Caches/Dynamic MacNotch/` (lyrics, at most 200 songs; removed when you turn lyrics off). For AI Usage sign-ins macOS also keeps `~/Library/WebKit/com.dynamicmacnotch.app`, `~/Library/HTTPStorages/com.dynamicmacnotch.app*` and `~/Library/Caches/com.dynamicmacnotch.app`. See [Removing the app](#removing-the-app). Screenshots you drag or AirDrop from the card are written to a temporary file that's deleted after 10 minutes, or when the app quits.
 - **AI Chat data:** API keys are stored in the macOS Keychain. Conversations and attachments are saved **unencrypted** in `~/Library/Application Support/DynamicMacNotch/Chats/`, readable only by your macOS account. Answer instructions are stored with the settings. Settings → AI Chat → **Clear Cache** deletes every saved conversation and attachment at once. While a file is being sent, its request body sits briefly in the app's temporary folder and is deleted right after.
 - **Translations** you save are kept **unencrypted** in `~/Library/Application Support/DynamicMacNotch/Translations/` (readable only by your account, at most 200). With Auto-delete on, nothing is written to disk. Settings → Translate → **Delete All** removes them.
 - **Keychain limit:** the app has an ad-hoc signature, so another app signed with the same bundle ID could read a saved key. Use a key with a spending limit, and delete it if you stop using AI Chat.
+
+## Removing the app
+
+1. **Coding agents first:** Settings → Coding Agents → **Disconnect** each one. Otherwise the agents' settings files keep calling an app that's gone.
+2. Settings → AI Chat: delete any saved API keys. Settings → Live Monitoring: sign out of the AI services.
+3. Quit the app and move it to the Trash.
+4. To erase its data too, delete these: `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch`, `~/Library/Application Support/DynamicMacNotch` (memos, chats, translations), `~/Library/Caches/Dynamic MacNotch`, `~/Library/Caches/com.dynamicmacnotch.app`, `~/Library/WebKit/com.dynamicmacnotch.app`, and everything starting with `com.dynamicmacnotch.app` in `~/Library/HTTPStorages`.
 
 ## Memory
 
@@ -409,10 +416,17 @@ Mission Control이 열려 있는 동안 노치가 Spaces 막대를 가리지 않
   - **코딩 에이전트**(Claude Code·Codex·Antigravity, '연결'을 누른 뒤에만)는 이 앱에서 네트워크를 쓰지 않습니다. 에이전트의 훅이 이 Mac에서 이 앱을 잠깐 실행합니다. 요청 내용, 지금 하는 작업, 질문은 내 계정만 읽을 수 있는 `~/Library/Application Support/Dynamic MacNotch/`의 파일(`agent-events`, `agent-ask`)로 오가고, 시스템 알림에는 id만 실립니다. 파일은 읽자마자 지우고, 남은 것은 앱을 켤 때 지웁니다. 명령 안의 비밀번호·토큰은 노치에서 가려 보입니다.
   - **재생 소스 YouTube**는 YouTube와 YouTube Music을 구분하려고 손쉬운 사용 권한으로 재생 중인 브라우저의 창·탭 제목을 읽고, 브라우저가 재생 위치를 알려 주지 않으면 같은 방법으로 페이지의 재생 막대를 읽습니다. 저장하거나 보내지 않습니다.
   - **AI 채팅**(기본 꺼짐, 질문할 때만): 질문, 그 채팅의 최근 대화, 답변 지침, 내가 첨부한 파일을 내가 고른 회사(Anthropic, OpenAI, Google)로 보내며, 전송된 내용은 각 회사의 정책을 따릅니다. 클립보드·화면·파일을 앱이 알아서 보내지 않고, 직접 첨부한 것만 보냅니다. 사진은 긴 변 1568픽셀로 줄이고 위치 정보를 지운 뒤 보냅니다. 웹 검색은 필요할 때만 그 회사의 검색 도구로 합니다. 링크는 누를 때만 열립니다.
-- 저장 위치: `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch/`(트레이, 에이전트 전달 파일), `~/Library/Application Support/DynamicMacNotch/`(메모, 채팅, 번역), `~/Library/Caches/Dynamic MacNotch/`(가사 캐시). 넷 다 지우면 초기화됩니다. 스크린샷 카드에서 끌거나 에어드랍한 스크린샷은 임시 파일로 만들었다가 10분 뒤나 앱을 끌 때 지웁니다.
+- 저장 위치: `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch/`(트레이, 에이전트 전달 파일), `~/Library/Application Support/DynamicMacNotch/`(메모, 채팅, 번역), `~/Library/Caches/Dynamic MacNotch/`(가사, 최대 200곡. 가사를 끄면 지움). AI 사용량 로그인 때문에 macOS가 `~/Library/WebKit/com.dynamicmacnotch.app`, `~/Library/HTTPStorages/com.dynamicmacnotch.app*`, `~/Library/Caches/com.dynamicmacnotch.app`에도 저장합니다. 지우는 방법은 [앱 지우기](#앱-지우기)에 있습니다. 스크린샷 카드에서 끌거나 에어드랍한 스크린샷은 임시 파일로 만들었다가 10분 뒤나 앱을 끌 때 지웁니다.
 - **AI 채팅 데이터:** API 키는 macOS 키체인에 저장합니다. 대화 내용과 첨부 파일은 `~/Library/Application Support/DynamicMacNotch/Chats/`에 **암호화 없이** 저장되며 내 macOS 계정만 읽을 수 있습니다. 답변 지침은 설정과 함께 저장됩니다. 설정 → AI 채팅 → **캐시 비우기**로 저장된 대화와 첨부 파일을 한 번에 지울 수 있습니다. 파일을 보내는 동안에는 요청 본문이 앱의 임시 폴더에 잠깐 있었다가 바로 지워집니다.
 - **저장한 번역**은 `~/Library/Application Support/DynamicMacNotch/Translations/`에 **암호화 없이** 저장되며(내 계정만 읽음, 최대 200개), 자동 삭제 중에는 디스크에 쓰지 않습니다. 설정 → 번역 → **모두 삭제**로 지웁니다.
 - **키체인 한계:** 앱이 임시(ad-hoc) 서명이라, 같은 번들 ID로 서명한 다른 앱이 저장된 키를 읽을 수 있습니다. 사용 한도를 정한 키를 쓰고, AI 채팅을 그만 쓰면 키를 지워 주세요.
+
+## 앱 지우기
+
+1. **코딩 에이전트부터:** 설정 → 코딩 에이전트에서 각각 **연결 해제**를 누르세요. 그대로 두면 에이전트의 설정 파일이 없어진 앱을 계속 부릅니다.
+2. 설정 → AI 채팅에서 저장한 API 키를 지우고, 설정 → 실시간 모니터링에서 AI 서비스를 로그아웃하세요.
+3. 앱을 종료하고 휴지통에 넣으세요.
+4. 데이터까지 지우려면 다음을 지우세요: `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch`, `~/Library/Application Support/DynamicMacNotch`(메모·채팅·번역), `~/Library/Caches/Dynamic MacNotch`, `~/Library/Caches/com.dynamicmacnotch.app`, `~/Library/WebKit/com.dynamicmacnotch.app`, 그리고 `~/Library/HTTPStorages`에서 `com.dynamicmacnotch.app`으로 시작하는 것.
 
 ## 메모리
 

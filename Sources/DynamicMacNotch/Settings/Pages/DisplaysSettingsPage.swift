@@ -20,6 +20,7 @@ struct DisplaysSettingsPage: View {
                 alertSection
             }
             fullscreenSection
+            captureSection
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in
             listState.wrappedValue = Displays.all()
@@ -98,6 +99,16 @@ struct DisplaysSettingsPage: View {
             }
         }
         .disabled(!isSelected(uuid))
+    }
+
+    // MARK: 화면 공유
+
+    private var captureSection: some View {
+        SettingsSection(T("화면 공유", "Screen Sharing"),
+                        more: T("켜면 화면 공유·녹화·스크린샷에 노치, 음량·밝기 HUD, 잠금화면 플레이어가 나오지 않습니다. 내 화면에는 그대로 보입니다. 설정 창은 숨기지 않습니다. 일부 화면 공유 앱은 이 설정을 따르지 않을 수 있으니 중요한 자리에서는 먼저 확인해 주세요.",
+                                "When on, the notch, the volume and brightness HUD and the lock screen player stay out of screen sharing, recordings and screenshots. You still see them on your own screen. The Settings window is not hidden. Some sharing apps may ignore this, so check first when it matters.")) {
+            Toggle(T("화면 공유에서 노치 숨기기", "Hide from screen sharing"), detail: T("공유·녹화·스크린샷에 노치 내용이 나오지 않습니다.", "Keeps the notch out of sharing, recordings and screenshots."), isOn: $settings.hideFromCapture)
+        }
     }
 
     // MARK: 알림

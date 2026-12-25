@@ -96,8 +96,10 @@ enum TranslateLanguages {
 
     enum Status: Equatable { case installed, needsDownload, unsupported }
 
+    #if DEV
     @MainActor
     static func status(from source: String, to target: String) async -> Status {
         await TranslateEngine.shared.status(from: source, to: target)
     }
+    #endif
 }

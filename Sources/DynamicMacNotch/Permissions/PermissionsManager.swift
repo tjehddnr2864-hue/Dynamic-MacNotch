@@ -261,7 +261,7 @@ final class PermissionsManager: NSObject, ObservableObject, CLLocationManagerDel
     func relaunch() {
         // 설정 도우미 프로세스에서는 본 앱을 다시 시작하게 하고 도우미는 끝낸다.
         if AppSettings.isHelper {
-            Helper.sendToMain("restart")
+            Helper.requestRestart()
             NSApp.terminate(nil)
             return
         }

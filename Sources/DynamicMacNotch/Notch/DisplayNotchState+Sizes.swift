@@ -60,7 +60,8 @@ extension DisplayNotchState {
             return CGSize(width: usageFullSize.width, height: n.height + 6 + AgentLivePage.contentHeight(AgentLiveStore.shared.ordered) + 22)
         case .agentAsk:
             // 질문과 선택지 수에 맞춘 높이, AI 사용량과 같은 폭
-            return CGSize(width: usageFullSize.width, height: n.height + 6 + AgentAskPage.contentHeight(AgentAskStore.shared.current) + 22)
+            return CGSize(width: usageFullSize.width, height: n.height + 6 + AgentAskPage.contentHeight(AgentAskStore.shared.current,
+                                                                                                   expanded: AgentAskStore.shared.expandedID == AgentAskStore.shared.current?.id) + 22)
         case .update:
             // 업데이트 내용: AI 사용량과 같은 폭, 글이 들어가도록 더 높게
             return CGSize(width: usageFullSize.width, height: n.height + 6 + 190 + 22)

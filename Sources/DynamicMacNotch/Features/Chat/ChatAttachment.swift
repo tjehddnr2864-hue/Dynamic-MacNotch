@@ -336,22 +336,10 @@ enum ChatAttachTool {
 
     /// 도우미를 돌려 결과를 받는다 (백그라운드에서 부른다, 최대 30초)
     static func process(_ op: Op, source: URL, folder: URL, name: String) -> Result<ChatAttachment, ChatAttachError> {
-        guard let executable = Bundle.main.executableURL else { return .failure(.unreadable) }
         ChatFiles.prepare(folder)
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = ["--attach=" + op.rawValue, source.path, folder.path, UUID().uuidString, name]
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
-        process.standardInput = FileHandle.nullDevice
-        do { try process.run() } catch { return .failure(.unreadable) }
-        let watchdog = DispatchWorkItem { if process.isRunning { process.terminate() } }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 30, execute: watchdog)
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        watchdog.cancel()
-        guard let result = try? JSONDecoder().decode(Output.self, from: data) else { return .failure(.unreadable) }
+        let arguments = ["--attach=" + op.rawValue, source.path, folder.path, UUID().uuidString, name]
+        guard let data = Subprocess.run(Bundle.main.executableURL, arguments, limit: 30)?.output,
+              let result = try? JSONDecoder().decode(Output.self, from: data) else { return .failure(.unreadable) }
         if let attachment = result.attachment { return .success(attachment) }
         return .failure(result.error.flatMap(ChatAttachError.init(rawValue:)) ?? .unreadable)
     }

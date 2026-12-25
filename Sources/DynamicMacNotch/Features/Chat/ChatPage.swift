@@ -499,35 +499,12 @@ struct ChatInputView: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSScrollView()
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
-        scroll.scrollerKnobStyle = .light
-        scroll.borderType = .noBorder
-        scroll.automaticallyAdjustsContentInsets = false
-        scroll.contentInsets = NSEdgeInsetsZero
+        let scroll = MemoNSTextView.makeScrollView()
 
         // 가벼운 TextKit 1 + 맞춤법·예측 끔 (메모와 같은 이유)
         let tv = ChatInputTextView(usingTextLayoutManager: false)
-        MemoNSTextView.disableExtras(tv)
+        MemoNSTextView.preparePlainText(tv, size: 12)
         tv.onPaste = onPaste
-        tv.isRichText = false
-        tv.allowsUndo = true
-        tv.drawsBackground = false
-        tv.textColor = .white
-        tv.insertionPointColor = .white
-        tv.font = .systemFont(ofSize: 12)
-        tv.textContainerInset = .zero
-        tv.textContainer?.lineFragmentPadding = 0
-        tv.isAutomaticQuoteSubstitutionEnabled = false
-        tv.isAutomaticDashSubstitutionEnabled = false
-        tv.isVerticallyResizable = true
-        tv.isHorizontallyResizable = false
-        tv.autoresizingMask = [.width]
-        tv.textContainer?.widthTracksTextView = true
-        tv.typingAttributes = [.foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 12)]
         tv.string = text
         tv.delegate = context.coordinator
         scroll.documentView = tv

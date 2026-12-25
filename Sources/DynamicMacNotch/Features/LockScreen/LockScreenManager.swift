@@ -16,6 +16,7 @@ final class LockScreenManager: ObservableObject {
     let playerState = LockPlayerState()
     private let settings = AppSettings.shared
     private var playerWindow: NSPanel?
+    private var captureSetting: AnyCancellable?
     private var cancellables = Set<AnyCancellable>()
     /// 미리보기(설정 → 미리보기, 개발용 명령): 실제로 잠그지 않고 일반 화면에서 잠금 상태를 흉내 낸다.
     private var preview = false
@@ -180,6 +181,7 @@ final class LockScreenManager: ObservableObject {
             panel.hasShadow = false
             panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
             panel.hidesOnDeactivate = false
+            captureSetting = panel.followCaptureSetting()
             playerWindow = panel
         }
         guard let panel = playerWindow else { return }

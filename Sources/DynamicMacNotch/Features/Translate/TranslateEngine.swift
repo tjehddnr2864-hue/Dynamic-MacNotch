@@ -76,8 +76,6 @@ final class TranslateEngine {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.idleStop, execute: work)
     }
 
-    var isRunning: Bool { process?.isRunning ?? false }
-
     @MainActor
     private func call(_ fields: [String: String], timeout: TimeInterval) async -> Reply? {
         guard start() else { return nil }

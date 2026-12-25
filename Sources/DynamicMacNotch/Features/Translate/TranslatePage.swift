@@ -391,35 +391,13 @@ private struct TranslateTextView: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSScrollView()
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
-        scroll.scrollerKnobStyle = .light
-        scroll.borderType = .noBorder
-        scroll.automaticallyAdjustsContentInsets = false
-        scroll.contentInsets = NSEdgeInsetsZero
+        let scroll = MemoNSTextView.makeScrollView()
 
         let tv = TranslateInputNSTextView(usingTextLayoutManager: false)
-        MemoNSTextView.disableExtras(tv)
-        tv.isRichText = false
+        MemoNSTextView.preparePlainText(tv, size: 12)
         tv.isEditable = editable
         tv.isSelectable = true
         tv.allowsUndo = editable
-        tv.drawsBackground = false
-        tv.textColor = .white
-        tv.insertionPointColor = .white
-        tv.font = .systemFont(ofSize: 12)
-        tv.textContainerInset = .zero
-        tv.textContainer?.lineFragmentPadding = 0
-        tv.isAutomaticQuoteSubstitutionEnabled = false
-        tv.isAutomaticDashSubstitutionEnabled = false
-        tv.isVerticallyResizable = true
-        tv.isHorizontallyResizable = false
-        tv.autoresizingMask = [.width]
-        tv.textContainer?.widthTracksTextView = true
-        tv.typingAttributes = [.foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 12)]
         tv.string = text
         tv.delegate = context.coordinator
         tv.onSubmit = onSubmit

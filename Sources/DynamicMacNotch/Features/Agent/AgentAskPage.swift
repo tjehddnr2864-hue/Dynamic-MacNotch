@@ -18,14 +18,15 @@ struct AgentAskPage: View {
     static let maxContent: CGFloat = 330
 
     /// 노치 아래 내용 높이
-    static func contentHeight(_ r: AgentAsk.Request?) -> CGFloat {
+    static func contentHeight(_ r: AgentAsk.Request?, expanded: Bool = false) -> CGFloat {
         guard let r else { return 120 }
         // 위 여백 2 + 머리 줄 16 + 간격 8 … 간격 8 + 아래 줄 28 + 여유 8
         let header: CGFloat = 2 + 16 + 8, input: CGFloat = 8 + 28 + 8
         var body: CGFloat
         switch r.kind {
         case .permission:
-            body = 18 + 8 + (r.detail.isEmpty ? 0 : lines(r.detail, perLine: 44, max: 3) * 14 + 8) + rowHeight
+            let total = detailLines(AgentAsk.visible(r.detail)), cut = total > shownLines
+            body = 18 + 8 + (r.detail.isEmpty ? 0 : CGFloat(expanded ? total : min(total, shownLines)) * 14 + 8) + (cut && !expanded ? 18 + 8 : 0) + rowHeight
         case .question, .notice:
             body = r.questions.map { q in
                 lines(q.question, perLine: 34, max: 3) * 18 + 8
@@ -33,6 +34,22 @@ struct AgentAskPage: View {
             }.max() ?? 40
         }
         return min(maxContent, header + body + input)
+    }
+
+    /// 허락을 물을 때 접어서 보이는 줄 수
+    static let shownLines = 3
+    /// 이보다 길면 펼쳤을 때 글만 스크롤된다
+    static let scrollLines = 13
+    static let detailFont = NSFont.monospacedSystemFont(ofSize: 10.5, weight: .regular)
+
+    /// 명령을 다 보이는 데 필요한 줄 수. 폭을 실제보다 조금 좁게 잡아, 잘린 것을 안 잘렸다고 하지 않게 한다.
+    static func detailLines(_ text: String) -> Int {
+        guard !text.isEmpty else { return 0 }
+        func height(_ s: String) -> CGFloat {
+            (s as NSString).boundingRect(with: NSSize(width: 320, height: CGFloat.greatestFiniteMagnitude),
+                                         options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: detailFont]).height
+        }
+        return max(1, Int((height(String(text.prefix(20_000))) / height("X")).rounded()))
     }
 
     private static func lines(_ text: String, perLine: Int, max: Int) -> CGFloat {
@@ -190,15 +207,40 @@ private struct AgentAskContent: View {
     // MARK: 실행 허락
 
     private var permission: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(T("\(request.tool) 실행을 허락할까요?", "Allow \(request.tool) to run?"))
+        let tool = AgentAsk.visible(request.tool), detail = AgentAsk.visible(request.detail)
+        let total = AgentAskPage.detailLines(detail), scrolls = store.expandedID == request.id && total > AgentAskPage.scrollLines
+        let hidden = store.expandedID == request.id ? 0 : max(0, total - AgentAskPage.shownLines)
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(T("\(tool) 실행을 허락할까요?", "Allow \(tool) to run?"))
                 .font(.system(size: 12.5, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
-            if !request.detail.isEmpty {
-                Text(request.detail).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.white.opacity(0.7)).lineLimit(3)
+            if scrolls {
+                // 아주 긴 명령: 글만 스크롤되고 버튼은 늘 보인다
+                Text(T("모두 \(total)줄 · 스크롤해서 확인하세요", "\(total) lines in all · Scroll to read"))
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange).frame(height: 14)
+                ScrollView(.vertical) {
+                    Text(detail).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.white.opacity(0.7))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(height: CGFloat(AgentAskPage.scrollLines) * 14 - 22)
+            } else if !detail.isEmpty {
+                Text(detail).font(.system(size: 10.5, design: .monospaced)).foregroundStyle(.white.opacity(0.7))
+                    .lineLimit(hidden > 0 ? AgentAskPage.shownLines : nil)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            // 뒷부분이 가려진 명령은 다 펼쳐 본 뒤에만 허용할 수 있다
+            if hidden > 0 {
+                Button { store.expand(request) } label: {
+                    Text(T("\(hidden)줄 더 있음 · 모두 보고 허용하기", "\(hidden) more lines · Show all to allow"))
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading).frame(height: 18)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             HStack(spacing: AgentAskPage.rowSpacing) {
                 decisionButton(T("허용", "Allow"), key: "#allow", primary: true) { store.allow(request) }
+                    .disabled(hidden > 0).opacity(hidden > 0 ? 0.35 : 1)
                 decisionButton(T("거부", "Deny"), key: "#deny", primary: false) { store.deny(request, message: "") }
             }
         }

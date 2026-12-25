@@ -1,8 +1,11 @@
 import AppKit
 import SwiftUI
+import Combine
 
 /// 메뉴바 위, 모든 Space·전체화면 앱 위에 떠 있는 테두리 없는 패널 (가이드라인 2.1).
 final class NotchPanel: NSPanel {
+    private var captureSetting: AnyCancellable?
+
     init() {
         super.init(
             contentRect: CGRect(origin: .zero, size: NotchGeometry.panelSize),
@@ -21,6 +24,7 @@ final class NotchPanel: NSPanel {
         hidesOnDeactivate = false
         becomesKeyOnlyIfNeeded = true
         ignoresMouseEvents = true
+        captureSetting = followCaptureSetting()
     }
 
     /// 키보드 입력이 필요한 칸(타이머 숫자 입력)을 눌렀을 때만 키 창이 된다 (becomesKeyOnlyIfNeeded).
@@ -120,5 +124,12 @@ enum Haptics {
         case .weak: NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         case .strong: NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
         }
+    }
+}
+
+extension NSWindow {
+    /// '화면 공유에서 노치 숨기기' 설정을 따른다. 돌려준 값을 창과 함께 보관한다.
+    func followCaptureSetting() -> AnyCancellable {
+        AppSettings.shared.$hideFromCapture.sink { [weak self] hidden in self?.sharingType = hidden ? .none : .readOnly }
     }
 }

@@ -176,7 +176,20 @@ private struct MemoListView: View {
                         Button(T("삭제", "Delete"), role: .destructive) { store.delete(m.id) }
                     }
                 }
-                if store.summaries?.isEmpty ?? true {
+                if !store.unreadable.isEmpty {
+                    Button { NSWorkspace.shared.activateFileViewerSelecting(store.unreadable) } label: {
+                        Text(T("읽을 수 없는 메모 \(store.unreadable.count)개", "Unreadable memos: \(store.unreadable.count)"))
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(.orange)
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 4)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(T("Finder에서 보기", "Show in Finder"))
+                } else if store.summaries?.isEmpty ?? true {
                     Text(T("저장된 메모가 없습니다", "No saved memos"))
                         .font(.system(size: 9.5))
                         .foregroundStyle(.white.opacity(0.4))
@@ -298,34 +311,11 @@ private struct MemoTextView: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSScrollView()
-        scroll.drawsBackground = false
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.scrollerStyle = .overlay
-        scroll.scrollerKnobStyle = .light
-        scroll.borderType = .noBorder
-        scroll.automaticallyAdjustsContentInsets = false
-        scroll.contentInsets = NSEdgeInsetsZero
+        let scroll = MemoNSTextView.makeScrollView()
 
         // 가벼운 TextKit 1 + 맞춤법·자동 고침·예측·쓰기 도구 끔 (켜 두면 처음 열 때 수십 MB를 불러온다)
         let tv = MemoNSTextView(usingTextLayoutManager: false)
-        MemoNSTextView.disableExtras(tv)
-        tv.isRichText = false
-        tv.allowsUndo = true
-        tv.drawsBackground = false
-        tv.textColor = .white
-        tv.insertionPointColor = .white
-        tv.font = .systemFont(ofSize: 12.5)
-        tv.textContainerInset = .zero
-        tv.textContainer?.lineFragmentPadding = 0   // 보기 화면의 SwiftUI 글자와 같은 위치
-        tv.isAutomaticQuoteSubstitutionEnabled = false
-        tv.isAutomaticDashSubstitutionEnabled = false
-        tv.isVerticallyResizable = true
-        tv.isHorizontallyResizable = false
-        tv.autoresizingMask = [.width]
-        tv.textContainer?.widthTracksTextView = true
-        tv.typingAttributes = [.foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: 12.5)]
+        MemoNSTextView.preparePlainText(tv, size: 12.5)
         tv.string = text
         tv.delegate = context.coordinator
         scroll.documentView = tv
@@ -396,6 +386,39 @@ class MemoNSTextView: NSTextView {
             self.onWindow = nil
             action()
         }
+    }
+
+    static func makeScrollView() -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.scrollerKnobStyle = .light
+        scroll.borderType = .noBorder
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets = NSEdgeInsetsZero
+        return scroll
+    }
+
+    /// 노치의 여러 줄 글 칸(메모·채팅 입력·번역)에 공통인 모양과 동작. 커서·스크롤·키 동작은 각 칸이 정한다.
+    static func preparePlainText(_ tv: NSTextView, size: CGFloat) {
+        disableExtras(tv)
+        tv.isRichText = false
+        tv.allowsUndo = true
+        tv.drawsBackground = false
+        tv.textColor = .white
+        tv.insertionPointColor = .white
+        tv.font = .systemFont(ofSize: size)
+        tv.textContainerInset = .zero
+        tv.textContainer?.lineFragmentPadding = 0   // 보기 화면의 SwiftUI 글자와 같은 위치
+        tv.isAutomaticQuoteSubstitutionEnabled = false
+        tv.isAutomaticDashSubstitutionEnabled = false
+        tv.isVerticallyResizable = true
+        tv.isHorizontallyResizable = false
+        tv.autoresizingMask = [.width]
+        tv.textContainer?.widthTracksTextView = true
+        tv.typingAttributes = [.foregroundColor: NSColor.white, .font: NSFont.systemFont(ofSize: size)]
     }
 
     static func disableExtras(_ tv: NSTextView) {

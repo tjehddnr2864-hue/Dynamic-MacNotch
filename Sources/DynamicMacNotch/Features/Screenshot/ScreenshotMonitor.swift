@@ -29,7 +29,6 @@ final class ScreenshotMonitor: ObservableObject {
     private var timer: Timer?
     private var query: NSMetadataQuery?
     private let startedAt = Date()
-    private(set) var lastSaved: URL?
     /// 실제 스크린샷이 들어왔을 때 (화면 녹화 오감지 정리용, AppDelegate가 연결)
     var onCapture: (() -> Void)?
     /// 에어드랍으로 보낸다 (AppDelegate가 트레이의 에어드랍에 연결: 진행률·결과 알림을 같이 쓴다)
@@ -265,7 +264,6 @@ final class ScreenshotMonitor: ObservableObject {
         let write: (Data?) -> Void = { [weak self] data in
             guard let self else { return }
             if let data, (try? data.write(to: url)) != nil {
-                self.lastSaved = url
                 self.status = T("저장됨", "Saved")
                 self.dismiss()
             } else {

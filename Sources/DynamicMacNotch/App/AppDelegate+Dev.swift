@@ -9,6 +9,7 @@ extension AppDelegate {
             case "collapse": self.vm.collapse()
             case "media": self.vm.expand(page: .activity(.media))
             case "agentask": self.vm.expand(page: .activity(.agentAsk))   // 개발용: 에이전트 질문 팝업 열기
+            case "askexpand": AgentAskStore.shared.current.map(AgentAskStore.shared.expand)   // 개발용: 긴 명령 모두 보기
             case "agentlive": self.vm.expand(page: .activity(.agentLive))   // 개발용: 에이전트 작업 팝업 열기
             case "livestop":   // 개발용: 미리보기 세션 하나를 끝낸다 (작업 완료)
                 AgentLiveStore.shared.apply(source: .claude, session: "preview-1", phase: .stop, label: "", project: "DynamicMacNotch", target: nil)

@@ -50,7 +50,7 @@ struct TranslateSettingsPage: View {
                         disabled: settings.translateAutoSave, disabledNote: T("자동 저장을 끄면 바꿀 수 있습니다.", "Turn off Auto-save to change this.")) {
             Toggle(T("자동 삭제", "Auto-delete"), detail: T("저장하지 않고, 닫은 뒤 화면을 비웁니다.", "Doesn't save; clears the screen after closing."), isOn: $settings.translateAutoDelete)
             Indented(enabled: settings.translateAutoDelete) {
-                ValueMenu(title: T("삭제 시간", "Delete After"), selection: $settings.translateDeleteAfter, values: Choices.translateDelete,
+                ValueMenu(title: T("삭제 시간", "Delete after"), selection: $settings.translateDeleteAfter, values: Choices.translateDelete,
                           zero: T("즉시", "Immediately"), label: Format.minutes)
             }
         }

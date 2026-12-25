@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Combine
 
 /// Liquid HUD (macOS 26 이상, 설정 → HUD → 디자인 "Liquid").
 /// 음량·밝기를 노치 대신 노치 아래 Liquid Glass 알약으로 보인다.
@@ -31,6 +32,7 @@ final class LiquidHUD: ObservableObject {
     var onActiveChange: ((Bool) -> Void)?
 
     private var panel: NSPanel?
+    private var captureSetting: AnyCancellable?
     private var steps: [DispatchWorkItem] = []
     private var hideWork: DispatchWorkItem?
 
@@ -150,6 +152,7 @@ final class LiquidHUD: ObservableObject {
         if #available(macOS 26.0, *) {
             p.contentView = NSHostingView(rootView: LiquidHUDView(model: self))
         }
+        captureSetting = p.followCaptureSetting()
         panel = p
     }
 }

@@ -91,7 +91,9 @@ final class ResourceSampler {
         return ProcessInfo.processInfo.isLowPowerModeEnabled ? base * 2 : base
     }
 
+    #if DEV
     var isRunning: Bool { timer != nil }
+    #endif
 
     /// 이 곳이 지금 보이는 지표. 빈 집합이면 수요를 거둔다.
     func setDemand(_ owner: Owner, _ metrics: Set<MonitorMetric>) {

@@ -136,16 +136,16 @@ enum DisplayProbe {
             check(Fullscreen.current(order: ["A", "B"], expanded: nil, hidden: []) == "A", "current: first when none hidden")
             check(Fullscreen.current(order: ["A", "B"], expanded: nil, hidden: ["A", "B"]) == "A", "current: all hidden → first")
             check(Fullscreen.current(order: ["A", "B"], expanded: "B", hidden: []) == "B", "current: the expanded one")
-            let fullA = W(layer: 0, owner: "Safari", name: "", frame: CGRect(x: 0, y: 38, width: 1512, height: 944))   // 노치 아래 ~ 화면 끝
-            let zoomedA = W(layer: 0, owner: "Safari", name: "", frame: CGRect(x: 0, y: 38, width: 1512, height: 870))  // Dock 위까지
-            let fullB = W(layer: 0, owner: "Keynote", name: "", frame: b)
-            let small = W(layer: 0, owner: "Notes", name: "", frame: CGRect(x: 100, y: 100, width: 600, height: 500))
+            let fullA = W(layer: 0, owner: "Safari", frame: CGRect(x: 0, y: 38, width: 1512, height: 944))   // 노치 아래 ~ 화면 끝
+            let zoomedA = W(layer: 0, owner: "Safari", frame: CGRect(x: 0, y: 38, width: 1512, height: 870))  // Dock 위까지
+            let fullB = W(layer: 0, owner: "Keynote", frame: b)
+            let small = W(layer: 0, owner: "Notes", frame: CGRect(x: 100, y: 100, width: 600, height: 500))
             func fs(_ w: [W]) -> Set<String> { Fullscreen.displays(windows: w, screens: screens, ownName: "DynamicMacNotch") }
             check(fs([small]).isEmpty, "windows: normal desktop")
             check(fs([fullA]) == ["A"], "windows: full screen below the notch")
             check(fs([zoomedA]).isEmpty, "windows: zoomed window above the Dock")
             check(fs([fullB, small]) == ["B"], "windows: only the external display")
-            check(fs([W(layer: 0, owner: "DynamicMacNotch", name: "", frame: a)]).isEmpty, "windows: own windows ignored")
+            check(fs([W(layer: 0, owner: "DynamicMacNotch", frame: a)]).isEmpty, "windows: own windows ignored")
         }
 
         print("checks=\(checks) failures=\(failures.count)")

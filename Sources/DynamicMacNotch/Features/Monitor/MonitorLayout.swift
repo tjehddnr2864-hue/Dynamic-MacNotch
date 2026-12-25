@@ -119,17 +119,14 @@ enum MonitorLayout {
         return (l, r)
     }
 
-    /// 꾹 눌렀을 때 보일 확장 화면. 꺼진 기능을 고른 값이면 표시할 항목을 따른다.
-    static func expandContent(_ saved: MonitorExpand, content: MonitorContent?, aiOn: Bool, resourceOn: Bool) -> MonitorContent? {
-        let wanted: MonitorContent?
-        switch saved {
-        case .follow: wanted = content
-        case .ai: wanted = .ai
-        case .resource: wanted = .resource
-        case .both: wanted = .both
+    /// 꾹 눌렀을 때 넘겨 볼 페이지. 꺼진 기능을 고른 값이거나 '노치에 보이는 항목을 따름'이면 누른 항목에 맞춘다.
+    static func expandPages(_ saved: MonitorExpand, for kind: ActivityKind, aiOn: Bool, resourceOn: Bool) -> [ActivityKind] {
+        switch availableExpands(aiOn: aiOn, resourceOn: resourceOn).contains(saved) ? saved : .follow {
+        case .ai: return [.aiUsage]
+        case .resource: return [.resource]
+        case .both: return [.aiUsage, .resource]
+        case .follow: return kind == .monitor ? [.aiUsage, .resource] : [kind]
         }
-        guard let wanted, availableContents(aiOn: aiOn, resourceOn: resourceOn).contains(wanted) else { return content }
-        return wanted
     }
 
     /// 설정 화면에서 고를 수 있는 확장 화면
@@ -209,11 +206,11 @@ enum MonitorProbe {
         check(same.left == .mem && same.right == .cpu, "same item: right moves to another")
 
         // 확장 화면
-        check(MonitorLayout.expandContent(.follow, content: .both, aiOn: true, resourceOn: true) == .both, "follow")
-        check(MonitorLayout.expandContent(.resource, content: .ai, aiOn: true, resourceOn: true) == .resource, "explicit resource")
-        check(MonitorLayout.expandContent(.resource, content: .ai, aiOn: true, resourceOn: false) == .ai, "resource off → follow")
-        check(MonitorLayout.expandContent(.both, content: .resource, aiOn: false, resourceOn: true) == .resource, "both unavailable → follow")
-        check(MonitorLayout.expandContent(.follow, content: nil, aiOn: false, resourceOn: false) == nil, "nothing on")
+        check(MonitorLayout.expandPages(.follow, for: .monitor, aiOn: true, resourceOn: true) == [.aiUsage, .resource], "follow")
+        check(MonitorLayout.expandPages(.resource, for: .aiUsage, aiOn: true, resourceOn: true) == [.resource], "explicit resource")
+        check(MonitorLayout.expandPages(.resource, for: .aiUsage, aiOn: true, resourceOn: false) == [.aiUsage], "resource off → follow")
+        check(MonitorLayout.expandPages(.both, for: .resource, aiOn: false, resourceOn: true) == [.resource], "both unavailable → follow")
+        check(MonitorLayout.expandPages(.follow, for: .aiUsage, aiOn: false, resourceOn: false) == [.aiUsage], "nothing on → the item itself")
         check(MonitorLayout.availableExpands(aiOn: true, resourceOn: false) == [.follow, .ai], "expand options, AI only")
         check(MonitorLayout.availableExpands(aiOn: false, resourceOn: false).isEmpty, "expand options, nothing")
 

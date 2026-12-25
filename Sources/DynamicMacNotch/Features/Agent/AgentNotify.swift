@@ -339,7 +339,7 @@ enum AgentHooks {
     private static func backup(_ file: URL) {
         let bak = file.appendingPathExtension("dynamicmacnotch.bak")
         if FileManager.default.fileExists(atPath: file.path), !FileManager.default.fileExists(atPath: bak.path) {
-            try? FileManager.default.copyItem(at: file, to: bak)
+            try? FileManager.default.copyItem(at: file.resolvingSymlinksInPath(), to: bak)
         }
     }
 
@@ -357,7 +357,8 @@ enum AgentHooks {
         backup(claudeFile)
         try FileManager.default.createDirectory(at: claudeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         let data = try JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .withoutEscapingSlashes])
-        try data.write(to: claudeFile, options: .atomic)
+        // 설정 파일이 링크면(dotfiles 등) 링크는 두고 원본을 고친다
+        try data.write(to: claudeFile.resolvingSymlinksInPath(), options: .atomic)
     }
 
     /// 작업 완료(Stop), 선택 질문(PreToolUse · AskUserQuestion), 실행 허락(PermissionRequest)
@@ -607,6 +608,15 @@ enum AgentProbe {
             (ch[event] as? [[String: Any]])?.flatMap { ($0["hooks"] as? [[String: Any]]) ?? [] }.first { (($0["command"] as? String) ?? "").contains("--agent-live=claude") }
         }
         check(AgentHooks.isLiveInstalled(.claude) && liveHandlers.count == 5 && liveHandlers.allSatisfy { $0["async"] as? Bool == true }, "Claude: live hooks on five events, async so Claude never waits")
+        // 설정 파일이 링크면 링크를 남기고 원본을 고친다
+        let linked = home.appendingPathComponent("dotfiles-claude.json")
+        try? fm.moveItem(at: claude, to: linked)
+        try? fm.createSymbolicLink(at: claude, withDestinationURL: linked)
+        try? AgentHooks.uninstall(.claude)
+        try? AgentHooks.install(.claude)
+        check((try? fm.destinationOfSymbolicLink(atPath: claude.path)) != nil && AgentHooks.isInstalled(.claude), "Claude: a linked settings file stays a link")
+        try? fm.removeItem(at: claude)
+        try? fm.moveItem(at: linked, to: claude)
         try? AgentHooks.uninstall(.claude)
         let back = claudeJSON()["hooks"] as? [String: Any] ?? [:]
         check(!AgentHooks.isInstalled(.claude) && !AgentHooks.isAskInstalled(.claude) && back.count == 1 && (back["PreToolUse"] as? [[String: Any]])?.count == 1, "Claude: removes only its own hooks")
@@ -762,12 +772,36 @@ enum AgentProbe {
         let noApp = runHook(askInput, answer: nil)
         check(noApp.out.isEmpty && noApp.seconds < 3, "no app: gives up quickly (\(String(format: "%.1f", noApp.seconds))s)")
         // F-1: 본 앱이 받은 뒤 끝나면(다시 시작·종료·충돌) 10분을 기다리지 않고 원래 화면으로
-        let shortLived = Process()
-        shortLived.executableURL = URL(fileURLWithPath: "/bin/sleep")
-        shortLived.arguments = ["1.5"]
+        // 본 앱 역할: 같은 실행 파일로, 입력이 닫힐 때까지 기다리는 프로세스
+        let shortLived = Process(), hold = Pipe()
+        shortLived.executableURL = URL(fileURLWithPath: Bundle.main.executablePath!)
+        shortLived.arguments = ["--agent-ask=claude"]
+        shortLived.environment = ProcessInfo.processInfo.environment.merging(["DMN_ASK_CHANNEL": "probe-hold"]) { $1 }
+        shortLived.standardInput = hold
         try? shortLived.run()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { try? hold.fileHandleForWriting.close() }
         let appGone = runHook(askInput, answer: nil, ackPID: shortLived.processIdentifier)
-        check(appGone.out.isEmpty && appGone.seconds < 4, "app ends while waiting: gives up at once (\(String(format: "%.1f", appGone.seconds))s)")
+        check(appGone.seconds > 1.6, "waits while the app is running (\(String(format: "%.1f", appGone.seconds))s)")
+        try? fm.removeItem(at: AgentAsk.folder.deletingLastPathComponent().appendingPathComponent("agent-ask.probe-hold"))
+        // 다른 프로그램이 받은 척해도 기다리지 않는다
+        let other = Process()
+        other.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        other.arguments = ["6"]
+        try? other.run()
+        let faked = runHook(askInput, answer: nil, ackPID: other.processIdentifier)
+        other.terminate()
+        check(faked.out.isEmpty && faked.seconds < 3, "an ack from another program is ignored (\(String(format: "%.1f", faked.seconds))s)")
+        check(AgentAsk.isThisApp(getpid()) && !AgentAsk.isThisApp(1) && !AgentAsk.isThisApp(0), "only this app's processes count")
+        // 허락을 묻는 글: 보이지 않는 글자를 드러내고, 잘린 줄 수를 안다
+        check(AgentAsk.visible("ls\u{202E}a\u{200B}b\u{7}\n한글 ok") == "ls⟨U+202E⟩a⟨U+200B⟩b⟨U+0007⟩\n한글 ok", "hidden characters are shown as codes")
+        check(AgentAskPage.detailLines("ls -la") == 1 && AgentAskPage.detailLines("a\nb\nc\nd\ne") == 5 && AgentAskPage.detailLines("") == 0
+              && AgentAskPage.detailLines((1...60).map { "echo line \($0)" }.joined(separator: "\n")) == 60, "command line count")
+        check(AgentAskPage.detailLines(String(repeating: "x", count: 400)) > AgentAskPage.shownLines, "a long one-line command counts as hidden")
+        if var long = AgentAsk.request(from: bash, source: .claude) {
+            long.detail = "echo ok\n\n\n\nrm -rf ~"
+            check(AgentAskPage.contentHeight(long, expanded: true) > AgentAskPage.contentHeight(long) - 30, "popup grows when the command is expanded")
+        }
+        check(appGone.out.isEmpty && appGone.seconds < 5, "app ends while waiting: gives up at once (\(String(format: "%.1f", appGone.seconds))s)")
 
         // F-2: 훅 소식은 파일로, 알림에는 id만. 가리기.
         let channelDir = fm.temporaryDirectory.appendingPathComponent("dmn-channel-" + UUID().uuidString)

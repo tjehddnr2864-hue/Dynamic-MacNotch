@@ -42,26 +42,29 @@ final class Updater {
     func check(userInitiated: Bool) {
         guard !busy else { return }
         busy = true
-        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.lastCheckKey)
         DispatchQueue.global(qos: .utility).async { [weak self] in
             guard let self else { return }
             let result = self.performUpdate()
             DispatchQueue.main.async {
                 self.busy = false
+                // 연결하지 못했으면 하루가 아니라 1시간 뒤에 다시 확인한다
+                var checked = Date().timeIntervalSince1970
+                if case .offline = result { checked -= 23 * 3600 }
+                UserDefaults.standard.set(checked, forKey: Self.lastCheckKey)
                 switch result {
                 case .installed: break   // 곧 종료·재실행됨
                 case .upToDate:
                     if userInitiated {
                         self.notify?(T("최신 버전입니다", "You're up to date"), "Dynamic MacNotch \(Self.currentVersion)", true)
                     }
-                case .failed(let reason):
+                case .failed(let reason), .offline(let reason):
                     if userInitiated { self.notify?(T("업데이트 실패", "Update failed"), reason, false) }
                 }
             }
         }
     }
 
-    private enum Result { case installed, upToDate, failed(String) }
+    private enum Result { case installed, upToDate, failed(String), offline(String) }
 
     // MARK: - 확인 → 내려받기 → 검증 → 교체
 
@@ -69,7 +72,7 @@ final class Updater {
         guard let release = fetchJSON("https://api.github.com/repos/\(Self.repo)/releases/latest"),
               let tag = release["tag_name"] as? String,
               let assets = release["assets"] as? [[String: Any]] else {
-            return .failed(T("업데이트 정보를 가져오지 못했습니다", "Couldn't reach GitHub"))
+            return .offline(T("업데이트 정보를 가져오지 못했습니다", "Couldn't reach GitHub"))
         }
         let latest = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
         guard Self.isNewer(latest, than: Self.currentVersion) else { return .upToDate }
@@ -87,7 +90,7 @@ final class Updater {
             return .failed(T("릴리스 파일이 올바르지 않습니다", "Release files are missing"))
         }
         guard let zip = download(zipURL, limit: 100_000_000) else {
-            return .failed(T("내려받기에 실패했습니다", "Download failed"))
+            return .offline(T("내려받기에 실패했습니다", "Download failed"))
         }
         // ① 체크섬
         let actual = SHA256.hash(data: zip).map { String(format: "%02x", $0) }.joined()
@@ -200,14 +203,12 @@ final class Updater {
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         request.setValue("DynamicMacNotch/\(Self.currentVersion)", forHTTPHeaderField: "User-Agent")
         if let accept { request.setValue(accept, forHTTPHeaderField: "Accept") }
-        let sem = DispatchSemaphore(value: 0)
-        var result: Data?
-        URLSession.shared.dataTask(with: request) { data, response, _ in
-            if (response as? HTTPURLResponse)?.statusCode == 200, let data, data.count <= limit { result = data }
-            sem.signal()
-        }.resume()
-        _ = sem.wait(timeout: .now() + 120)
-        return result
+        let receiver = LimitedDownload(limit: limit)
+        let session = URLSession(configuration: .ephemeral, delegate: receiver, delegateQueue: nil)
+        defer { session.invalidateAndCancel() }
+        session.dataTask(with: request).resume()
+        guard receiver.done.wait(timeout: .now() + 120) == .success else { return nil }
+        return receiver.result
     }
 
     private func run(_ path: String, _ args: [String]) -> Int32 {
@@ -219,5 +220,31 @@ final class Updater {
         do { try p.run() } catch { return -1 }
         p.waitUntilExit()
         return p.terminationStatus
+    }
+}
+
+/// 정한 크기를 넘으면 받는 도중에 멈춘다 (다 받은 뒤에 재면 그동안 메모리가 늘어난다)
+private final class LimitedDownload: NSObject, URLSessionDataDelegate {
+    let done = DispatchSemaphore(value: 0)
+    private(set) var result: Data?
+    private let limit: Int
+    private var data = Data()
+
+    init(limit: Int) { self.limit = limit }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        let ok = (response as? HTTPURLResponse)?.statusCode == 200 && response.expectedContentLength <= Int64(limit)
+        completionHandler(ok ? .allow : .cancel)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive chunk: Data) {
+        data.append(chunk)
+        if data.count > limit { dataTask.cancel() }
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if error == nil, data.count <= limit { result = data }
+        done.signal()
     }
 }

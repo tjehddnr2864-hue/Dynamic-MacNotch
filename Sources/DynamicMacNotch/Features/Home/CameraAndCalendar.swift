@@ -48,6 +48,7 @@ struct CameraPage: View {
                             .padding(6)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel(T("카메라 끄기", "Turn off camera"))
                 }
                 .transition(.opacity.combined(with: .scale(scale: 0.92)))
         } else {

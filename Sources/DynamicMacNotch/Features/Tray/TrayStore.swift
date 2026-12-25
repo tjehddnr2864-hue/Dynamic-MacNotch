@@ -87,8 +87,9 @@ final class TrayStore: NSObject, ObservableObject, NSSharingServiceDelegate {
         let folder = copyFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let dest = folder.appendingPathComponent(name)
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try makePrivateFolder(folder)
             try data.write(to: dest, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dest.path)
             let bookmark = try dest.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
             items.append(Item(bookmark: bookmark, path: dest.path, isCopy: true, isOnlyCopy: true))
         } catch {
@@ -99,13 +100,19 @@ final class TrayStore: NSObject, ObservableObject, NSSharingServiceDelegate {
         return true
     }
 
+    /// 이 사용자만 볼 수 있는 폴더 (예전에 만든 트레이 폴더도 고친다)
+    private func makePrivateFolder(_ folder: URL) throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: copyFolder.path)
+    }
+
     func add(_ urls: [URL]) {
         for url in urls where !items.contains(where: { $0.path == url.path }) {
             var target = url
             var isCopy = false
             if settings.trayKeepCopies {
                 let folder = copyFolder.appendingPathComponent(UUID().uuidString, isDirectory: true)
-                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try? makePrivateFolder(folder)
                 let dest = folder.appendingPathComponent(url.lastPathComponent)
                 if (try? FileManager.default.copyItem(at: url, to: dest)) != nil {
                     target = dest
@@ -156,7 +163,9 @@ final class TrayStore: NSObject, ObservableObject, NSSharingServiceDelegate {
         discard(items.filter { ids.contains($0.id) }, delivered: true)
     }
 
+    #if DEV
     func remove(_ item: Item) { discard([item]) }
+    #endif
 
     func clear() { discard(items) }
 

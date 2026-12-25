@@ -257,6 +257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private var lastPreview = Date.distantPast
+
     /// 설정 도우미와 주고받는 채널
     private func listenToHelper() {
         DistributedNotificationCenter.default().addObserver(forName: AppSettings.changedNotification, object: nil,
@@ -271,12 +273,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, let command = note.object as? String else { return }
             switch command {
             case let c where c.hasPrefix("preview:"):
+                // 다른 앱이 쉬지 않고 보내도 알림이 이어지지 않게 0.2초에 하나만 받는다
+                guard Date().timeIntervalSince(self.lastPreview) > 0.2 || c == "preview:stop-all" else { return }
+                self.lastPreview = Date()
                 // 허용 목록(PreviewID)에 있는 미리보기만 실행. "@compact"/"@detail"이 붙으면 그 형태로.
                 let parts = c.dropFirst(8).split(separator: "@", maxSplits: 1).map(String.init)
                 if let first = parts.first, let id = PreviewID(rawValue: first) {
                     self.featurePreview.run(id, style: parts.count > 1 ? AlertStyle(rawValue: parts[1]) : nil)
                 }
-            case "restart": self.restart()
+            case let c where Helper.isRestart(c): self.restart()   // 이 앱이 띄운 설정 창만
             case "chatscleared": self.chat.storedChatsCleared()   // 파일이 실제로 지워졌을 때만 메모리에서 지운다
             case "translationscleared": self.translate.storedCleared()
             default:
@@ -336,6 +341,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let p = Process()
         p.executableURL = exe
         p.arguments = ["--helper=" + mode]
+        p.environment = Helper.environment
         p.terminationHandler = { [weak self] _ in
             DispatchQueue.main.async {
                 self?.helperProcess = nil

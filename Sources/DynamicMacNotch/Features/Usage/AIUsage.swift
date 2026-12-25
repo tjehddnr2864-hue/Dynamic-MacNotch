@@ -365,19 +365,9 @@ final class UsageStore: ObservableObject {
     }
 
     private static func runFetcher(exe: URL, services: [AIService]) -> [AIService: ServiceUsage] {
-        let p = Process()
-        p.executableURL = exe
-        p.arguments = ["--usage-fetch=" + services.map(\.rawValue).joined(separator: ",")]
-        let out = Pipe()
-        p.standardOutput = out
-        p.standardError = FileHandle.nullDevice
-        do { try p.run() } catch { return [:] }
-        let watchdog = DispatchWorkItem { if p.isRunning { p.terminate() } }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 120, execute: watchdog)
-        let data = out.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        watchdog.cancel()
-        guard let decoded = try? JSONDecoder().decode([String: ServiceUsage].self, from: data) else { return [:] }
+        let arguments = ["--usage-fetch=" + services.map(\.rawValue).joined(separator: ",")]
+        guard let data = Subprocess.run(exe, arguments, limit: 120)?.output,
+              let decoded = try? JSONDecoder().decode([String: ServiceUsage].self, from: data) else { return [:] }
         var result: [AIService: ServiceUsage] = [:]
         for (k, v) in decoded { if let s = AIService(rawValue: k) { result[s] = v } }
         return result

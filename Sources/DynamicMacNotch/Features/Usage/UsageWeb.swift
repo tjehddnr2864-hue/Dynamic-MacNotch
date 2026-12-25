@@ -41,6 +41,7 @@ final class UsageFetchDelegate: NSObject, NSApplicationDelegate, WKNavigationDel
     private var web: WKWebView?
     private var timeout: DispatchWorkItem?
     private var finishedCurrent = false
+    private var finishing = false
 
     init(services: [AIService]) {
         queue = services
@@ -107,9 +108,14 @@ final class UsageFetchDelegate: NSObject, NSApplicationDelegate, WKNavigationDel
     }
 
     private func finish() {
+        guard !finishing else { return }
+        finishing = true
         let data = (try? JSONEncoder().encode(results)) ?? Data("{}".utf8)
         try? FileHandle.standardOutput.write(contentsOf: data)
-        exit(0)
+        // 받은 응답(계정 정보가 들어 있을 수 있음)은 디스크에 남기지 않는다. 로그인 쿠키는 그대로 둔다.
+        let caches: Set<String> = [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache]
+        WKWebsiteDataStore.default().removeData(ofTypes: caches, modifiedSince: .distantPast) { exit(0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { exit(0) }
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

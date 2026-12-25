@@ -6,7 +6,6 @@ import CoreText
 enum MathTypesetter {
     struct Rendered {
         let image: NSImage
-        let ascent: CGFloat
         let descent: CGFloat
     }
 
@@ -31,7 +30,7 @@ enum MathTypesetter {
             box.draw(ctx, .zero)
             return true
         }
-        return Rendered(image: image, ascent: box.ascent * scale + pad, descent: box.descent * scale + pad)
+        return Rendered(image: image, descent: box.descent * scale + pad)
     }
 
     // MARK: - 구문
@@ -63,6 +62,8 @@ enum MathTypesetter {
     private struct Parser {
         private let chars: [Character]
         private var pos = 0
+        /// 괄호가 겹친 깊이. 너무 깊으면 그리지 않고 글자로 보인다 (끝없이 파고들다 앱이 멈추지 않게)
+        private var depth = 0
 
         init(_ source: String) { chars = Array(source) }
 
@@ -107,6 +108,9 @@ enum MathTypesetter {
 
         /// stopCommands(\right, \end, 행 구분 등) 또는 '}'·'&'에서 멈춘다 (소비하지 않음)
         private mutating func parseList(stopAtBrace: Bool, stopCommands: Set<String>, stopAtAmpersand: Bool = false) throws -> [Atom] {
+            depth += 1
+            defer { depth -= 1 }
+            guard depth <= 100 else { throw Unsupported() }
             var atoms: [Atom] = []
             while true {
                 skipSpaces()

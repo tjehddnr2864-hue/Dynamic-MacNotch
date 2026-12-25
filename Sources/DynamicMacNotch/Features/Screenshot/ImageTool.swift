@@ -54,25 +54,8 @@ enum ImageTool {
 
     /// 동기 실행 (끌어 놓기처럼 바로 파일이 필요할 때만)
     static func processSync(_ op: Op, _ data: Data) -> Data? {
-        guard let exe = Bundle.main.executableURL else { return nil }
-        let p = Process()
-        p.executableURL = exe
-        p.arguments = ["--imgtool=" + op.rawValue]
-        let stdin = Pipe(), stdout = Pipe()
-        p.standardInput = stdin
-        p.standardOutput = stdout
-        p.standardError = FileHandle.nullDevice
-        do { try p.run() } catch { return nil }
-        // 입력 쓰기와 출력 읽기를 따로 해야 큰 이미지에서 파이프가 막히지 않는다
-        DispatchQueue.global(qos: .userInitiated).async {
-            try? stdin.fileHandleForWriting.write(contentsOf: data)
-            try? stdin.fileHandleForWriting.close()
-        }
-        let watchdog = DispatchWorkItem { if p.isRunning { p.terminate() } }
-        DispatchQueue.global().asyncAfter(deadline: .now() + 20, execute: watchdog)
-        let out = stdout.fileHandleForReading.readDataToEndOfFile()
-        p.waitUntilExit()
-        watchdog.cancel()
-        return p.terminationStatus == 0 && !out.isEmpty ? out : nil
+        guard let result = Subprocess.run(Bundle.main.executableURL, ["--imgtool=" + op.rawValue], input: data, limit: 20),
+              result.status == 0, !result.output.isEmpty else { return nil }
+        return result.output
     }
 }

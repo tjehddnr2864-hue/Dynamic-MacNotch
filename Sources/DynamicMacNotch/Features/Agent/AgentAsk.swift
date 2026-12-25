@@ -234,8 +234,11 @@ enum AgentAsk {
         // 본 앱이 받았다고 답하면 그 프로세스 번호도 받는다: 답을 기다리는 동안 앱이 끝나면(종료·다시 시작·충돌) 바로 원래 화면으로
         var acked = false, appPID: pid_t = 0
         let ackObserver = center.addObserver(forName: ackNote, object: id, queue: nil) { note in
+            // 다른 앱이 보낸 가짜 응답으로 기다리지 않게, 이 앱의 프로세스가 보낸 것인지 본다
+            let pid = pid_t(note.userInfo?["pid"] as? Int ?? 0)
+            guard isThisApp(pid) else { return }
             acked = true
-            appPID = pid_t(note.userInfo?["pid"] as? Int ?? 0)
+            appPID = pid
         }
         _ = ackObserver
         // 에이전트가 훅을 끝내면(사용자가 취소 등) 노치의 질문도 지운다
@@ -243,6 +246,7 @@ enum AgentAsk {
             signal(sig, SIG_IGN)
             let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
             src.setEventHandler {
+                try? FileManager.default.removeItem(at: requestFile(id))   // 본 앱은 파일이 없을 때만 질문을 지운다
                 center.postNotificationName(goneNote, object: id, userInfo: nil, deliverImmediately: true)
                 finish(nil)
             }
@@ -263,6 +267,7 @@ enum AgentAsk {
             // 기다리는 동안 본 앱이 끝났다: 노치의 질문은 사라졌으므로 원래 화면에서 묻는다
             if acked, appPID > 0, kill(appPID, 0) != 0, errno == ESRCH { finish(nil) }
             if waited > waitLimit {
+                try? FileManager.default.removeItem(at: requestFile(id))
                 center.postNotificationName(goneNote, object: id, userInfo: nil, deliverImmediately: true)
                 finish(nil)
             }
@@ -271,7 +276,29 @@ enum AgentAsk {
 
     private static var signalSources: [DispatchSourceSignal] = []
 
-    /// 훅을 실행한 화면 앱 (터미널·VS Code·Claude 등)
+    /// 같은 실행 파일로 떠 있는 프로세스인지 (훅과 본 앱은 같은 파일이다)
+    static func isThisApp(_ pid: pid_t) -> Bool {
+        func path(_ pid: pid_t) -> String? {
+            var buffer = [CChar](repeating: 0, count: 4096)
+            return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : nil
+        }
+        guard pid > 0, let theirs = path(pid) else { return false }
+        return theirs == path(getpid())
+    }
+
+    /// 허락을 묻는 글에 보이지 않는 글자가 숨어 있지 않게: 제어 문자, 방향을 바꾸는 문자, 폭이 없는 문자를 코드로 드러낸다
+    static func visible(_ text: String) -> String {
+        var out = String.UnicodeScalarView()
+        for s in text.unicodeScalars {
+            switch s.properties.generalCategory {
+            case .control where s != "\n" && s != "\t", .format, .lineSeparator, .paragraphSeparator:
+                out.append(contentsOf: String(format: "⟨U+%04X⟩", s.value).unicodeScalars)
+            default:
+                out.append(s)
+            }
+        }
+        return String(out)
+    }
 }
 
 // MARK: - 본 앱 쪽
@@ -281,6 +308,9 @@ final class AgentAskStore: ObservableObject {
     static let shared = AgentAskStore()
 
     @Published private(set) var requests: [AgentAsk.Request] = []
+    /// 긴 명령을 모두 펼쳐 본 질문 (펼치기 전에는 허용할 수 없다)
+    @Published private(set) var expandedID: String?
+    func expand(_ request: AgentAsk.Request) { expandedID = request.id }
     private weak var center: ActivityCenter?
     private var observers: [NSObjectProtocol] = []
     private var timer: Timer?
@@ -300,7 +330,10 @@ final class AgentAskStore: ObservableObject {
         observers.append(dnc.addObserver(forName: AgentAsk.goneNote, object: nil, queue: .main) { [weak self] note in
             guard let self, let id = note.object as? String else { return }
             // Antigravity가 질문에 답한 뒤에는 그 에이전트의 알림을 지운다
-            if id == "antigravity" { self.remove { $0.kind == .notice } } else { self.remove { $0.id == id } }
+            if id == "antigravity" { return self.remove { $0.kind == .notice } }
+            // 훅은 파일을 먼저 지우고 알린다. 파일이 남아 있으면 다른 앱이 보낸 것으로 보고 질문을 남겨 둔다
+            guard AgentAsk.isValidID(id), !FileManager.default.fileExists(atPath: AgentAsk.requestFile(id).path) else { return }
+            self.remove { $0.id == id }
         })
         // 질문한 앱으로 돌아가면 거기서 답하도록 넘긴다
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
@@ -416,7 +449,7 @@ final class AgentAskStore: ObservableObject {
 
     static func summary(_ r: AgentAsk.Request) -> String {
         switch r.kind {
-        case .permission: return AgentNotify.oneLine("\(r.tool) \(r.detail)", limit: 80)
+        case .permission: return AgentNotify.oneLine(AgentAsk.visible("\(r.tool) \(r.detail)"), limit: 80)
         default: return AgentNotify.oneLine(r.questions.first?.question ?? "", limit: 80)
         }
     }

@@ -175,10 +175,6 @@ enum ChatAPI {
     }
 
     /// paused: Claude가 검색 도중 턴을 멈췄을 때 이어 보낼 응답 내용
-    static func request(service: ChatService, model: String, key: String, turns: [ChatTurn], search: Bool, paused: [Any]? = nil) -> URLRequest? {
-        prepared(service: service, model: model, key: key, turns: turns, search: search, paused: paused, notice: nil)?.request
-    }
-
     /// bodyFile: 첨부가 있으면 본문을 쓴 임시 파일 (보낸 뒤 지운다)
     static func prepared(service: ChatService, model: String, key: String, turns: [ChatTurn], search: Bool, paused: [Any]? = nil,
                          notice: String?) -> (request: URLRequest, bodyFile: URL?)? {

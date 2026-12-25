@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// Apple Music 재생 곡의 가사 (가이드라인 5.13).
@@ -36,6 +37,7 @@ final class LyricsProvider: ObservableObject {
     }
 
     func load(for np: NowPlaying?) {
+        if !settings.lyricsEnabled { Self.clearDisk() }
         guard settings.lyricsEnabled, let np, np.bundleID == "com.apple.Music" else {
             currentKey = nil
             state = .none
@@ -142,9 +144,26 @@ final class LyricsProvider: ObservableObject {
     // MARK: - 디스크 캐시
 
     private static func diskURL(_ key: String) -> URL {
-        let safe = key.data(using: .utf8)!.base64EncodedString().replacingOccurrences(of: "/", with: "_")
-        return cacheFolder.appendingPathComponent(String(safe.prefix(120)) + ".json")
+        // 이름을 곡 정보 전체의 해시로 만든다: 앞부분이 같은 긴 제목도 섞이지 않고, 파일 이름에 들은 곡이 남지 않는다
+        let hash = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        return cacheFolder.appendingPathComponent(hash + ".json")
     }
+
+    /// 디스크에 두는 곡 수
+    static let diskLimit = 200
+
+    /// 최근 것만 남긴다. 예전 방식의 이름(해시가 아닌 것)은 다시 쓰이지 않으므로 지운다.
+    static func pruneDisk(_ folder: URL = cacheFolder, limit: Int = diskLimit) {
+        let fm = FileManager.default, keys: Set<URLResourceKey> = [.contentModificationDateKey]
+        let files = ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))) ?? []).filter { $0.pathExtension == "json" }
+        let current = files.filter { $0.lastPathComponent.count == 69 && $0.deletingPathExtension().lastPathComponent.allSatisfy(\.isHexDigit) }
+        for url in files where !current.contains(url) { try? fm.removeItem(at: url) }
+        let sorted = current.map { ($0, (try? $0.resourceValues(forKeys: keys).contentModificationDate) ?? .distantPast) }.sorted { $0.1 > $1.1 }
+        for (url, _) in sorted.dropFirst(limit) { try? fm.removeItem(at: url) }
+    }
+
+    /// 가사를 끄면 저장해 둔 가사도 지운다
+    private static func clearDisk() { pruneDisk(limit: 0) }
 
     private struct Stored: Codable { var synced: Bool; var times: [Double?]; var texts: [String] }
 
@@ -156,7 +175,10 @@ final class LyricsProvider: ObservableObject {
         default: return
         }
         let stored = Stored(synced: synced, times: lines.map(\.time), texts: lines.map(\.text))
-        if let data = try? JSONEncoder().encode(stored) { try? data.write(to: diskURL(key)) }
+        if let data = try? JSONEncoder().encode(stored) {
+            try? data.write(to: diskURL(key))
+            pruneDisk()
+        }
     }
 
     private static func readDisk(_ key: String) -> State? {

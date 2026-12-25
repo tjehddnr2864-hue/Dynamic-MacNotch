@@ -62,13 +62,22 @@ mkdir -p "$APP/Contents/Helpers"
 swiftc -O -target arm64-apple-macos15.0 -file-prefix-map "$PWD=." -debug-prefix-map "$PWD=." \
   -o "$APP/Contents/Helpers/dmn-translate" Sources/TranslateHelper/main.swift
 strip -x "$APP/Contents/Helpers/dmn-translate"
-codesign --force --sign - --identifier "$BUNDLE_ID.translate" "$APP/Contents/Helpers/dmn-translate"   # strip 뒤 다시 서명 / re-sign after strip
+codesign --force --options runtime --sign - --identifier "$BUNDLE_ID.translate" "$APP/Contents/Helpers/dmn-translate"   # strip 뒤 다시 서명 / re-sign after strip
 # 지정 요구사항을 번들 ID로 고정해, 업데이트해도 macOS 권한(TCC)이 유지되게 한다.
 # Pin the designated requirement to the bundle ID so permissions survive updates.
 # 안에 든 코드(어댑터·번역 도우미)를 먼저 서명하고 번들을 서명한다. --deep는 번역 도우미를 다시 서명해 검증이 깨진다.
 # Sign nested code first, then the bundle; --deep re-signs the helper and breaks verification.
 codesign --force --sign - "$APP/Contents/Resources/libMRAdapter.dylib"
-codesign --force --sign - \
+# 강화된 런타임: 다른 프로그램이 이 앱에 코드를 끼워 넣어 이 앱의 권한을 빌려 쓰지 못하게 한다. 필요한 권한은 entitlements에 적는다.
+# Hardened runtime: other programs can't inject code to borrow this app's permissions. What it needs is listed in the entitlements.
+ENTITLEMENTS="Resources/DynamicMacNotch.entitlements"
+if [ "$DEV" = 1 ]; then
+  # 개발 빌드만: 메모리 도구(leaks, heap)로 볼 수 있게 한다 / dev builds only: allow leaks and heap
+  cp "$ENTITLEMENTS" build/dev.entitlements
+  /usr/libexec/PlistBuddy -c "Add :com.apple.security.get-task-allow bool true" build/dev.entitlements
+  ENTITLEMENTS=build/dev.entitlements
+fi
+codesign --force --options runtime --entitlements "$ENTITLEMENTS" --sign - \
   --requirements "=designated => identifier \"$BUNDLE_ID\"" "$APP"
 codesign --verify --deep --strict "$APP"
 echo "빌드 완료 / built: $APP"

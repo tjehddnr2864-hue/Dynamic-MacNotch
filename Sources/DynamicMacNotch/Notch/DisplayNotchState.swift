@@ -493,14 +493,7 @@ final class DisplayNotchState: ObservableObject {
 
     /// 실시간 모니터링 항목을 꾹 눌렀을 때 넘겨 볼 페이지. '노치에 보이는 항목을 따름'이면 그 항목에 맞춘다.
     func monitorPages(for kind: ActivityKind) -> [ActivityKind] {
-        let options = MonitorLayout.availableExpands(aiOn: settings.monitorAIOn, resourceOn: settings.monitorResourceOn)
-        let expand = options.contains(settings.monitorExpand) ? settings.monitorExpand : .follow
-        switch expand {
-        case .ai: return [.aiUsage]
-        case .resource: return [.resource]
-        case .both: return [.aiUsage, .resource]
-        case .follow: return kind == .monitor ? [.aiUsage, .resource] : [kind]
-        }
+        MonitorLayout.expandPages(settings.monitorExpand, for: kind, aiOn: settings.monitorAIOn, resourceOn: settings.monitorResourceOn)
     }
 
     /// 넘겨 볼 수 있는 상시 표시 항목 (우선순위 순). 실시간 모니터링 항목은 확장 화면 페이지로 펼친다.
