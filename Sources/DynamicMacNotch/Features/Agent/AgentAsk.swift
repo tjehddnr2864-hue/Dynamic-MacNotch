@@ -40,9 +40,9 @@ enum AgentAsk {
     /// 실행하면 Claude 앱이 자체 카드로 승인을 묻는 도구. 그 카드에는 훅이 없어 노치에서 답할 수 없고 알리기만 한다. 반환: 무엇을 묻는지
     static func cardSubject(_ tool: String) -> String? {
         switch tool.components(separatedBy: "__").dropFirst().joined(separator: "__") {
-        case "computer-use__request_access", "computer-use__request_full_control": return T("화면 제어", "computer use")
-        case "Claude_Browser__request_access": return T("사이트 접근", "site access")
-        case "ccd_directory__request_directory": return T("폴더 접근", "folder access")
+        case "computer-use__request_access", "computer-use__request_full_control": return T("화면 제어", "Computer use")
+        case "Claude_Browser__request_access": return T("사이트 접근", "Site access")
+        case "ccd_directory__request_directory": return T("폴더 접근", "Folder access")
         case "ccd_session_mgmt__set_remote_control": return "Remote Control"
         default: return nil
         }
@@ -399,10 +399,9 @@ final class AgentAskStore: ObservableObject {
         let key = source.rawValue + "|" + session
         if phase == .toolStart, let subject = AgentAsk.cardSubject(tool) {
             endCard(key)
-            let app = NSRunningApplication(processIdentifier: pid_t(hostPID))?.localizedName ?? source.name
             let r = AgentAsk.Request(id: UUID().uuidString, source: source.rawValue, kind: .notice, project: project, hostBundle: hostBundle,
                                      hostPID: hostPID, hookPID: 0, questions: [.init(
-                                        question: T("\(app) 앱에서 승인해 주세요: \(subject)", "Approve in the \(app) app: \(subject)"), header: "", options: [], multiSelect: false)], tool: tool)
+                                        question: T("\(subject): 앱에서 승인해 주세요", "\(subject): approve in the app"), header: "", options: [], multiSelect: false)], tool: tool)
             cards[key] = r
             showCard(key, id: r.id, after: Self.cardDelay)
         } else if let shown = cards[key] {
