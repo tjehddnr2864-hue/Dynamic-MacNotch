@@ -24,6 +24,8 @@ enum AgentLive {
         /// 도구를 시작할 때: 사람이 읽을 작업 이름
         var label: String
         var project: String
+        /// 실행하면 에이전트 앱이 자체 승인 카드를 띄우는 도구의 이름 (AgentAsk.cardSubject). 아니면 빈 값
+        var cardTool = ""
     }
 
     // MARK: 훅 입력 → 사건
@@ -55,8 +57,9 @@ enum AgentLive {
             }
         }
         // 명령·요청에 섞인 비밀번호·토큰은 가린다 (노치에 보이고 메모리에 남는 글)
+        let tool = input["tool_name"] as? String ?? ""
         return Event(source: source, session: session, phase: phase, label: AgentChannel.redact(AgentNotify.oneLine(label, limit: 90)),
-                     project: URL(fileURLWithPath: folder).lastPathComponent)
+                     project: URL(fileURLWithPath: folder).lastPathComponent, cardTool: AgentAsk.cardSubject(tool) == nil ? "" : tool)
     }
 
     /// Claude Code·Codex 도구의 이름. 에이전트가 적은 설명(description)이 있으면 그것을 쓴다.
@@ -122,7 +125,7 @@ enum AgentLive {
         let host = AgentNotify.guiHost()
         // 요청·명령 글은 다른 프로세스가 볼 수 있는 알림에 싣지 않는다 (AgentChannel)
         AgentChannel.post(note, object: source.rawValue, payload: [
-            "session": e.session, "phase": e.phase.rawValue, "label": e.label, "project": e.project,
+            "session": e.session, "phase": e.phase.rawValue, "label": e.label, "project": e.project, "card": e.cardTool,
             "bundle": host?.bundleIdentifier ?? "", "pid": Int(host?.processIdentifier ?? 0),
         ])
         exit(0)
@@ -167,9 +170,13 @@ final class AgentLiveStore: ObservableObject {
         self.center = center
         observer = DistributedNotificationCenter.default().addObserver(forName: AgentLive.note, object: nil, queue: .main) { [weak self] note in
             // 파일은 표시를 끄고 있어도 먼저 읽어 지운다
-            guard let info = AgentChannel.take(note), let self, AppSettings.shared.agentLive, let raw = note.object as? String,
+            guard let info = AgentChannel.take(note), let self, let raw = note.object as? String,
                   let source = AgentSource(rawValue: raw), let phase = (info["phase"] as? String).flatMap(AgentLive.Phase.init(rawValue:)) else { return }
             let bundle = info["bundle"] as? String ?? "", pid = info["pid"] as? Int ?? 0
+            // 앱 자체 승인 카드 (화면 제어 등)는 질문 알림이라 작업 표시를 꺼도 살핀다
+            AgentAskStore.shared.live(source: source, session: info["session"] as? String ?? "", phase: phase, tool: info["card"] as? String ?? "",
+                                      project: info["project"] as? String ?? "", hostBundle: bundle, hostPID: pid)
+            guard AppSettings.shared.agentLive else { return }
             self.apply(source: source, session: info["session"] as? String ?? "", phase: phase, label: info["label"] as? String ?? "",
                        project: info["project"] as? String ?? "", target: bundle.isEmpty ? nil : "\(bundle)|\(pid)")
         }

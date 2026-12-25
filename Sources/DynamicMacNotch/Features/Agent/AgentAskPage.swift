@@ -266,7 +266,7 @@ private struct AgentAskContent: View {
     private var footer: some View {
         if request.kind == .notice {
             Button { store.openHost() } label: {
-                Text(T("Antigravity에서 답하기", "Answer in Antigravity")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                Text(request.isCard ? T("앱 열고 승인하기", "Open the App to Approve") : T("Antigravity에서 답하기", "Answer in Antigravity")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 28)
                     .background(request.agent.tint.opacity(0.55), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }

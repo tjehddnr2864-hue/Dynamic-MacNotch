@@ -792,6 +792,25 @@ enum AgentProbe {
         other.terminate()
         check(faked.out.isEmpty && faked.seconds < 3, "an ack from another program is ignored (\(String(format: "%.1f", faked.seconds))s)")
         check(AgentAsk.isThisApp(getpid()) && !AgentAsk.isThisApp(1) && !AgentAsk.isThisApp(0), "only this app's processes count")
+        // 앱 자체 승인 카드: 도구가 바로 끝나지 않으면 알리고, 끝나면 지운다
+        let access = "mcp__computer-use__request_access"
+        let cardStart = AgentLive.event(from: ["hook_event_name": "PreToolUse", "session_id": "s", "tool_name": access], source: .claude)
+        check(cardStart?.cardTool == access && AgentAsk.cardSubject("Bash") == nil && AgentAsk.cardSubject("mcp__other__request_access") == nil, "card tools are recognized by exact name")
+        let cardStore = AgentAskStore()
+        func tell(_ phase: AgentLive.Phase, _ tool: String) {
+            cardStore.live(source: .claude, session: "s", phase: phase, tool: tool, project: "P", hostBundle: "", hostPID: 0)
+        }
+        func spin(_ t: TimeInterval) { RunLoop.current.run(until: Date().addingTimeInterval(t)) }
+        if AppSettings.shared.agentAsk {
+            tell(.toolStart, access); spin(0.3); tell(.toolEnd, access); spin(1.3)
+            check(cardStore.requests.isEmpty, "card: already granted, no alert")
+            tell(.toolStart, access); spin(1.5)
+            check(cardStore.current?.isCard == true, "card: alert while the app waits")
+            tell(.toolEnd, access)
+            check(cardStore.requests.isEmpty, "card: answered, the alert goes away")
+            tell(.toolStart, access); spin(1.5); tell(.stop, "")
+            check(cardStore.requests.isEmpty, "card: the turn ends, the alert goes away")
+        }
         // 허락을 묻는 글: 보이지 않는 글자를 드러내고, 잘린 줄 수를 안다
         check(AgentAsk.visible("ls\u{202E}a\u{200B}b\u{7}\n한글 ok") == "ls⟨U+202E⟩a⟨U+200B⟩b⟨U+0007⟩\n한글 ok", "hidden characters are shown as codes")
         check(AgentAskPage.detailLines("ls -la") == 1 && AgentAskPage.detailLines("a\nb\nc\nd\ne") == 5 && AgentAskPage.detailLines("") == 0

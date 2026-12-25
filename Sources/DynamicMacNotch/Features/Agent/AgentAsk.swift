@@ -35,6 +35,19 @@ enum AgentAsk {
         arguments.first { $0.hasPrefix("--agent-ask=") }.flatMap { AgentSource(rawValue: String($0.dropFirst("--agent-ask=".count))) }
     }
 
+    // MARK: - 앱 자체 승인 카드
+
+    /// 실행하면 Claude 앱이 자체 카드로 승인을 묻는 도구. 그 카드에는 훅이 없어 노치에서 답할 수 없고 알리기만 한다. 반환: 무엇을 묻는지
+    static func cardSubject(_ tool: String) -> String? {
+        switch tool.components(separatedBy: "__").dropFirst().joined(separator: "__") {
+        case "computer-use__request_access", "computer-use__request_full_control": return T("화면 제어", "computer use")
+        case "Claude_Browser__request_access": return T("사이트 접근", "site access")
+        case "ccd_directory__request_directory": return T("폴더 접근", "folder access")
+        case "ccd_session_mgmt__set_remote_control": return "Remote Control"
+        default: return nil
+        }
+    }
+
     // MARK: - 주고받는 내용
 
     struct Option: Codable, Equatable { var label: String; var detail: String }
@@ -63,6 +76,8 @@ enum AgentAsk {
         var created = Date()
 
         var agent: AgentSource { AgentSource(rawValue: source) ?? .claude }
+        /// 앱 자체 카드에서 승인을 기다린다는 알림
+        var isCard: Bool { kind == .notice && !tool.isEmpty }
         var target: String? { hostBundle.isEmpty ? nil : "\(hostBundle)|\(hostPID)" }
     }
 
@@ -330,7 +345,7 @@ final class AgentAskStore: ObservableObject {
         observers.append(dnc.addObserver(forName: AgentAsk.goneNote, object: nil, queue: .main) { [weak self] note in
             guard let self, let id = note.object as? String else { return }
             // Antigravity가 질문에 답한 뒤에는 그 에이전트의 알림을 지운다
-            if id == "antigravity" { return self.remove { $0.kind == .notice } }
+            if id == "antigravity" { return self.remove { $0.kind == .notice && $0.source == id } }
             // 훅은 파일을 먼저 지우고 알린다. 파일이 남아 있으면 다른 앱이 보낸 것으로 보고 질문을 남겨 둔다
             guard AgentAsk.isValidID(id), !FileManager.default.fileExists(atPath: AgentAsk.requestFile(id).path) else { return }
             self.remove { $0.id == id }
@@ -372,6 +387,56 @@ final class AgentAskStore: ObservableObject {
         }
     }
 
+    // MARK: 앱 자체 승인 카드 (화면 제어 등)
+
+    /// 시작했지만 아직 끝나지 않은 카드 도구. 열쇠는 에이전트|세션
+    private var cards: [String: AgentAsk.Request] = [:]
+    /// 도구를 시작하고 이만큼 지나도 끝나지 않으면 카드가 떠 있는 것으로 본다 (이미 허락된 앱이면 바로 끝난다)
+    static let cardDelay: TimeInterval = 1.2
+
+    /// 에이전트의 도구 시작·끝 소식 (AgentLive)
+    func live(source: AgentSource, session: String, phase: AgentLive.Phase, tool: String, project: String, hostBundle: String, hostPID: Int) {
+        let key = source.rawValue + "|" + session
+        if phase == .toolStart, let subject = AgentAsk.cardSubject(tool) {
+            endCard(key)
+            let app = NSRunningApplication(processIdentifier: pid_t(hostPID))?.localizedName ?? source.name
+            let r = AgentAsk.Request(id: UUID().uuidString, source: source.rawValue, kind: .notice, project: project, hostBundle: hostBundle,
+                                     hostPID: hostPID, hookPID: 0, questions: [.init(
+                                        question: T("\(app) 앱에서 승인해 주세요: \(subject)", "Approve in the \(app) app: \(subject)"), header: "", options: [], multiSelect: false)], tool: tool)
+            cards[key] = r
+            showCard(key, id: r.id, after: Self.cardDelay)
+        } else if let shown = cards[key] {
+            // 카드에 답했거나(도구 끝) 다음 일로 넘어갔다. 카드가 뜨기 전의 다른 도구 시작은 함께 실행한 것이라 두고 본다.
+            let other = phase == .toolStart || (phase == .toolEnd && tool.isEmpty)
+            if !other || requests.contains(where: { $0.id == shown.id }) && phase == .toolStart { endCard(key) }
+        }
+    }
+
+    private func showCard(_ key: String, id: String, after delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, let r = self.cards[key], r.id == id, !self.requests.contains(where: { $0.id == id }) else { return }
+            // 노치에서 도구 실행 허락을 먼저 기다리는 중이면, 답한 뒤에 다시 본다 (reply)
+            guard !self.requests.contains(where: { $0.kind == .permission && $0.tool == r.tool }) else { return }
+            guard AppSettings.shared.agentAsk, !self.isViewing(r) else { return }
+            var notice = r
+            notice.created = Date()
+            self.append(notice)
+        }
+    }
+
+    private func endCard(_ key: String) {
+        guard let r = cards.removeValue(forKey: key) else { return }
+        remove { $0.id == r.id }
+    }
+
+    /// 카드 도구의 실행 허락에 답했다: 허락했으면 이어서 뜨는 카드를 알리고, 거부했으면 잊는다
+    private func permissionAnswered(_ request: AgentAsk.Request, _ kind: AgentAsk.Reply.Kind) {
+        guard request.kind == .permission else { return }
+        for (key, card) in cards where card.tool == request.tool {
+            if kind == .deny { endCard(key) } else { showCard(key, id: card.id, after: Self.cardDelay) }
+        }
+    }
+
     // MARK: 답하기
 
     func answer(_ request: AgentAsk.Request, answers: [String: String]) { reply(request, .init(kind: .answer, answers: answers)) }
@@ -398,6 +463,7 @@ final class AgentAskStore: ObservableObject {
     private func reply(_ request: AgentAsk.Request, _ reply: AgentAsk.Reply) {
         // 미리보기 질문은 기다리는 훅이 없다
         guard request.hookPID >= 0 else { return remove { $0.id == request.id } }
+        defer { permissionAnswered(request, reply.kind) }
         AgentAsk.write(reply, to: AgentAsk.replyFile(request.id))
         DistributedNotificationCenter.default().postNotificationName(AgentAsk.replyNote, object: request.id, userInfo: nil, deliverImmediately: true)
         remove { $0.id == request.id }
@@ -424,7 +490,7 @@ final class AgentAskStore: ObservableObject {
         guard let center else { return }
         guard let r = current else { return center.removePersistent(.agentAsk) }
         let more = requests.count > 1 ? " +\(requests.count - 1)" : ""
-        let label = r.kind == .permission ? T("허락", "Allow?") : T("질문", "Question")
+        let label = r.kind == .permission ? T("허락", "Allow?") : r.isCard ? T("승인", "Approve") : T("질문", "Question")
         center.setPersistent(NotchActivity(
             kind: .agentAsk, priority: ActivityPriority.agentAsk, symbol: r.agent.symbol, tint: r.agent.tint,
             value: .text(label + more), title: r.project.isEmpty ? r.agent.name : "\(r.agent.name) · \(r.project)",
@@ -434,7 +500,7 @@ final class AgentAskStore: ObservableObject {
     /// 새 질문: 먼저 상세 카드로 크게 알린다. 그동안 조작하지 않으면(커서를 올리면 멈춤) 접혀서 노치 맨 앞에 남는다.
     /// 카드를 누르면 그 앱이 열리고, 길게 누르면 선택지 팝업이 열린다 (접힌 상태와 같음).
     private func announce(_ r: AgentAsk.Request) {
-        let label = r.kind == .permission ? T("허락", "Allow?") : T("질문", "Question")
+        let label = r.kind == .permission ? T("허락", "Allow?") : r.isCard ? T("승인", "Approve") : T("질문", "Question")
         var card = NotchActivity(
             kind: .agentAsk, priority: ActivityPriority.agentAsk, presentation: .detail, duration: Self.cardDuration,
             symbol: r.agent.symbol, tint: r.agent.tint, value: .text(label),
