@@ -298,7 +298,9 @@ private struct LanguageMenu: View {
             .foregroundStyle(.white.opacity(0.85))
             .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        // AppKit 단추로 그리는 .borderlessButton은 노치가 열리며 커지는 동안 매 프레임 다시 그려져 글자 그림이 쌓인다 (열 때마다 약 280KB)
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
     }

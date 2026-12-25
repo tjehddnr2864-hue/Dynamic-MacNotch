@@ -36,7 +36,8 @@ struct ChatPage: View {
             header
             if store.isLarge { content }
             if showsAttachmentRow { attachmentRow }
-            bottom
+            // 노치가 커지는 동안 한 덩어리로 움직인다. 없으면 입력 칸의 글자가 매 프레임 다시 그려져 글자 그림이 쌓인다 (열 때마다 약 130KB)
+            bottom.geometryGroup()
         }
         .padding(.top, 2)
         .overlay {

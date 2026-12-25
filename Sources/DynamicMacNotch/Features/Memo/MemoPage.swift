@@ -359,6 +359,31 @@ private struct MemoTextView: NSViewRepresentable {
 
 /// 누르면 노치 창이 키보드를 받도록 한다 (평소에는 다른 앱의 포커스를 가져오지 않음)
 class MemoNSTextView: NSTextView {
+    /// 읽기 전용 칸(채팅 답변, 번역 결과)은 노치가 열리고 닫히며 확대·축소되는 동안 화면 배율로 그린 그림을 늘이고 줄인다.
+    /// 글자를 매 프레임 새 배율로 그리면 배율마다 글자 그림이 메모리에 남는다 (답변이 있으면 열 때마다 약 1MB).
+    override func draw(_ dirtyRect: NSRect) {
+        guard !isEditable, let target = NSGraphicsContext.current?.cgContext, let scale = window?.backingScaleFactor,
+              abs(abs(target.userSpaceToDeviceSpaceTransform.a) - scale) > 0.001 else { return super.draw(dirtyRect) }
+        let area = dirtyRect.integral
+        guard area.width > 0, area.height > 0,
+              let bitmap = CGContext(data: nil, width: Int(area.width * scale), height: Int(area.height * scale), bitsPerComponent: 8,
+                                     bytesPerRow: 0, space: window?.colorSpace?.cgColorSpace ?? CGColorSpaceCreateDeviceRGB(),
+                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return super.draw(dirtyRect) }
+        // 이 칸의 좌표(위에서 아래로)로 맞춘다
+        bitmap.scaleBy(x: scale, y: -scale)
+        bitmap.translateBy(x: -area.minX, y: -area.maxY)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: bitmap, flipped: true)
+        super.draw(area)
+        NSGraphicsContext.restoreGraphicsState()
+        guard let image = bitmap.makeImage() else { return }
+        target.saveGState()
+        target.translateBy(x: 0, y: area.minY + area.maxY)
+        target.scaleBy(x: 1, y: -1)
+        target.draw(image, in: area)
+        target.restoreGState()
+    }
+
     /// 창에 붙은 직후 한 번 (커서 놓기)
     var onWindow: (() -> Void)?
 
