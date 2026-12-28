@@ -30,15 +30,25 @@ To verify the download, compare it with the `.sha256` file attached to the relea
 ### Updating
 After an update, click the document icon on the "Updated" alert to see what changed. From 1.0.1 the app **updates itself**: it checks GitHub once a day, verifies the download (SHA-256, code signature, bundle ID, newer version; from 1.5.9 also an Ed25519 update signature made with the developer's key), replaces itself and relaunches. Check manually from **right-click the notch → Check for Updates…**, or turn it off in Settings → General.
 To update by hand, quit the app, replace it in Applications, and open it again.
-If Accessibility or Input Monitoring stop working after an update, remove Dynamic MacNotch from that list in System Settings (−) and allow it again.
+If the control permission (see below) or Input Monitoring stops working after an update, remove Dynamic MacNotch from that list in System Settings (−) and allow it again.
 
 ## Permissions
+
+The permission that lets the app control your Mac has a different name in each macOS version:
+
+| macOS | Name in System Settings → Privacy & Security |
+|---|---|
+| 27.3 and later | **System & App Protection Override** |
+| 27.0 – 27.2 | **Device Control and Data Access** |
+| 26 and earlier | **Accessibility** |
+
+On macOS 27.3 and later, add Dynamic MacNotch with the **+** button and turn on **Control Your Entire Mac and All Apps**. If you allow only some apps, the volume/brightness HUD may not work, and calls and YouTube work only for the apps you chose. Permissions you allowed before updating macOS stay in effect.
 
 Every permission is optional — without one, only the matching feature turns off. Manage them anytime from **right-click the notch → Permissions…**.
 
 | Permission | Used for |
 |---|---|
-| Accessibility | Replacing the volume/brightness HUD, stopping screen recordings, detecting file drags, answering/ending calls, recognizing YouTube in a browser |
+| System & App Protection Override (formerly Accessibility) | Replacing the volume/brightness HUD, stopping screen recordings, detecting file drags, answering/ending calls, recognizing YouTube in a browser |
 | Input Monitoring | Intercepting the brightness and volume keys |
 | Screen & System Audio Recording | Detecting that the screen is being recorded |
 | Camera | The camera mirror on the Home screen (off until you click it) |
@@ -105,14 +115,14 @@ Reorder the pages or turn features off in **Settings → Home Features**. A feat
   - ⭐ **Favorite** — synced with Apple Music's Favorite.
   - **Output** icon (MacBook speakers, headphones, AirPods, display, AirPlay…): **click** to pick an output (paired Bluetooth headphones that aren't connected are listed too and get connected); **long-press** to show a volume bar under the controls.
 - Hides N seconds after pausing (optional).
-- When two apps play at the same time, the one that **started first stays** in the notch; when it pauses or stops, the notch switches to the other one. Settings → Media → **Source** chooses what shows: **All Media**, or any of Apple Music, Spotify and YouTube (all of youtube.com, or music.youtube.com only). macOS doesn't say which site a browser is playing, so for YouTube the app reads the browser's window and tab titles ("… - YouTube", "… | YouTube Music") with Accessibility permission; nothing is stored. Sources you didn't turn on never replace what's showing.
+- When two apps play at the same time, the one that **started first stays** in the notch; when it pauses or stops, the notch switches to the other one. Settings → Media → **Source** chooses what shows: **All Media**, or any of Apple Music, Spotify and YouTube (all of youtube.com, or music.youtube.com only). macOS doesn't say which site a browser is playing, so for YouTube the app reads the browser's window and tab titles ("… - YouTube", "… | YouTube Music") with the control permission (see [Permissions](#permissions)); nothing is stored. Sources you didn't turn on never replace what's showing.
 
 ### Phone calls
 Calls from your iPhone (Continuity) and FaceTime audio calls appear in the notch.
 - **Incoming** — the notch expands with the caller (saved contact name, otherwise the number; long numbers scroll) and red **Decline** / green **Accept** buttons. **Swipe up with two fingers** to tuck the card away without declining — a small ringing indicator stays; click it to bring the card back.
 - **On a call** — call time on the left, a voice waveform on the right.
 - **Long-press** — the caller's avatar and name, **Mute** and **End** buttons. While muted the waveform stops, like paused music.
-- Uses Accessibility to read macOS's call banner and press its buttons (the system call service is reserved for Apple apps). Turn it off in Settings → Calls.
+- Uses the control permission to read macOS's call banner and press its buttons (the system call service is reserved for Apple apps). Turn it off in Settings → Calls.
 
 ### System HUD replacement
 Volume, display brightness and keyboard brightness keys show a notch HUD instead of the macOS one: icon on the left, value on the right as a number, bar or ring. Display brightness can instead show nits (a small "nit" above the number) on the built-in display. On macOS 26 and later, the **Liquid** design shows volume and brightness in a Liquid Glass pill below the notch instead: the notch tucks its content in, a drop hangs from the notch and falls into the pill, and it flows back in reverse while the notch content returns; it shows a 16-segment bar or a number, with adjustable brightness (black to white) and transparency (from a fully blurred inside to a clear one, keeping the Liquid Glass rim). The volume HUD can show the output device icon. Changes made in Control Center can be shown too.
@@ -185,7 +195,7 @@ Korean and English. Settings → General → Language (System default / 한국�
   - **System Monitoring** is read from macOS on this Mac and never sent anywhere.
   - **Translate** runs on this Mac with macOS's translation and sends your text nowhere. Language detection also runs on this Mac. Language downloads are handled by macOS in System Settings.
   - **Coding agents** (Claude Code, Codex, Antigravity; only after you press Connect) never use the network from this app. Their hooks run this app briefly on your Mac. Your request, the agent's current step and its questions travel through files in `~/Library/Application Support/Dynamic MacNotch/` (`agent-events`, `agent-ask`) that only your account can read; only an ID goes over the system notification, each file is deleted as soon as it's read, and leftovers are cleared on launch. Passwords and tokens inside commands are masked in the notch.
-  - **YouTube as a media source** reads the window and tab titles of the browser that's playing, with Accessibility permission, to tell YouTube from YouTube Music; the playback bar on the page is read the same way when the browser gives no position. Nothing is stored or sent.
+  - **YouTube as a media source** reads the window and tab titles of the browser that's playing, with the control permission, to tell YouTube from YouTube Music; the playback bar on the page is read the same way when the browser gives no position. Nothing is stored or sent.
   - **AI Chat** (off by default, only when you ask something): your question, recent messages from that chat, your answer instructions and any files you attach go to the company you chose (Anthropic, OpenAI or Google), which handles them under its own policies. The clipboard, screen and files are never sent on their own, only what you attach yourself. Photos are reduced to 1568 pixels and lose location data first. Web search, used only when needed, runs through that company's search tool. Links open only when you click them.
 - Data is stored in `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch/` (tray, agent hand-off files), `~/Library/Application Support/DynamicMacNotch/` (memos, chats, translations) and `~/Library/Caches/Dynamic MacNotch/` (lyrics, at most 200 songs; removed when you turn lyrics off). For AI Usage sign-ins macOS also keeps `~/Library/WebKit/com.dynamicmacnotch.app`, `~/Library/HTTPStorages/com.dynamicmacnotch.app*` and `~/Library/Caches/com.dynamicmacnotch.app`. See [Removing the app](#removing-the-app). Screenshots you drag or AirDrop from the card are written to a temporary file that's deleted after 10 minutes, or when the app quits.
 - **AI Chat data:** API keys are stored in the macOS Keychain. Conversations and attachments are saved **unencrypted** in `~/Library/Application Support/DynamicMacNotch/Chats/`, readable only by your macOS account. Answer instructions are stored with the settings. Settings → AI Chat → **Clear Cache** deletes every saved conversation and attachment at once. While a file is being sent, its request body sits briefly in the app's temporary folder and is deleted right after.
@@ -263,15 +273,25 @@ scripts/build.sh --install --run  # install to /Applications
 ### 업데이트
 업데이트 후 "업데이트 완료" 알림의 문서 아이콘을 누르면 바뀐 내용을 볼 수 있습니다. 1.0.1부터 **자동 업데이트**됩니다. 하루 한 번 GitHub에서 새 버전을 확인하고, 내려받은 파일을 검증(SHA-256, 코드 서명, 번들 ID, 더 높은 버전, 1.5.9부터는 개발자 키로 만든 Ed25519 업데이트 서명도)한 뒤 스스로 교체하고 다시 실행합니다. **노치 우클릭 → 업데이트 확인…**으로 바로 확인할 수 있고, 설정 → 일반에서 끌 수 있습니다.
 직접 업데이트하려면 앱을 종료하고 응용 프로그램 폴더의 앱을 새 버전으로 바꾼 뒤 다시 실행합니다.
-업데이트 후 손쉬운 사용·입력 모니터링이 허용돼 있는데도 동작하지 않으면, 시스템 설정의 해당 목록에서 Dynamic MacNotch를 지우고(−) 다시 허용하세요.
+업데이트 후 제어 권한(아래 참고)이나 입력 모니터링이 허용돼 있는데도 동작하지 않으면, 시스템 설정의 해당 목록에서 Dynamic MacNotch를 지우고(−) 다시 허용하세요.
 
 ## 권한
+
+앱이 Mac을 제어하게 하는 권한은 macOS 버전마다 이름이 다릅니다.
+
+| macOS | 시스템 설정 → 개인정보 보호 및 보안에서의 이름 |
+|---|---|
+| 27.3 이상 | **시스템 및 앱 보호 기능 오버라이드** |
+| 27.0 ~ 27.2 | **기기 제어 및 데이터 접근** |
+| 26 이하 | **손쉬운 사용** |
+
+macOS 27.3 이상에서는 **+** 버튼으로 Dynamic MacNotch를 추가하고 **Mac 전체 및 모든 앱 제어**를 켜세요. 일부 앱만 허용하면 음량·밝기 HUD가 동작하지 않을 수 있고, 통화와 YouTube 확인은 고른 앱에서만 됩니다. macOS를 업데이트하기 전에 허용한 권한은 그대로 유지됩니다.
 
 모든 권한은 선택 사항이며, 없으면 해당 기능만 꺼집니다. **노치 우클릭 → 권한 관리…**에서 언제든 바꿀 수 있습니다.
 
 | 권한 | 쓰는 곳 |
 |---|---|
-| 손쉬운 사용 | 음량·밝기 HUD 대체, 화면 녹화 정지, 파일 드래그 감지, 전화 받기·끊기, 브라우저의 YouTube 확인 |
+| 시스템 및 앱 보호 기능 오버라이드(예전 이름: 손쉬운 사용) | 음량·밝기 HUD 대체, 화면 녹화 정지, 파일 드래그 감지, 전화 받기·끊기, 브라우저의 YouTube 확인 |
 | 입력 모니터링 | 밝기·음량 키 가로채기 |
 | 화면 및 시스템 오디오 녹음 | 화면 녹화 중인지 감지 |
 | 카메라 | 홈 화면의 카메라 거울 (누르기 전까지 꺼져 있음) |
@@ -338,14 +358,14 @@ scripts/build.sh --install --run  # install to /Applications
   - ⭐ **즐겨찾기** — Apple Music의 즐겨찾기와 연동.
   - **출력 기기** 아이콘(맥북 스피커, 헤드폰, AirPods, 디스플레이, AirPlay 등): **클릭**하면 출력 기기 선택(연결이 끊긴 블루투스 헤드폰도 목록에 나오고 고르면 연결), **길게 누르면** 아래에 음량 바가 펼쳐집니다.
 - 일시정지 후 N초 뒤 숨기기 (선택).
-- 두 앱이 동시에 재생되면 **먼저 재생한 앱이 계속** 노치에 남고, 그 앱이 멈추거나 일시정지되면 다른 앱으로 넘어갑니다. 설정 → 미디어 → **재생 소스**에서 **모든 미디어** 또는 Apple Music·Spotify·YouTube(youtube.com 전체 또는 music.youtube.com만)를 골라 켭니다. macOS는 브라우저가 어느 사이트를 재생하는지 알려 주지 않아, YouTube는 손쉬운 사용 권한으로 브라우저의 창·탭 제목("… - YouTube", "… | YouTube Music")을 읽어 확인하며, 아무것도 저장하지 않습니다. 켜지 않은 소스는 보이는 재생을 대신하지 않습니다.
+- 두 앱이 동시에 재생되면 **먼저 재생한 앱이 계속** 노치에 남고, 그 앱이 멈추거나 일시정지되면 다른 앱으로 넘어갑니다. 설정 → 미디어 → **재생 소스**에서 **모든 미디어** 또는 Apple Music·Spotify·YouTube(youtube.com 전체 또는 music.youtube.com만)를 골라 켭니다. macOS는 브라우저가 어느 사이트를 재생하는지 알려 주지 않아, YouTube는 제어 권한([권한](#권한) 참고)으로 브라우저의 창·탭 제목("… - YouTube", "… | YouTube Music")을 읽어 확인하며, 아무것도 저장하지 않습니다. 켜지 않은 소스는 보이는 재생을 대신하지 않습니다.
 
 ### 전화
 iPhone 전화(연속성)와 FaceTime 오디오 통화가 노치에 나타납니다.
 - **수신** — 노치가 확장되며 상대(저장된 연락처면 이름, 아니면 번호. 긴 번호는 흐름)와 빨간 **거절** / 초록 **받기** 버튼이 뜹니다. **두 손가락으로 위로 올리면** 거절하지 않고 카드만 접히고 작은 수신 표시가 남습니다. 누르면 다시 펼쳐집니다.
 - **통화 중** — 왼쪽에 통화 시간, 오른쪽에 음성 파형.
 - **길게 누르기** — 상대 아이콘과 이름, **음소거**·**끊기** 버튼. 음소거하면 파형이 일시정지한 음악처럼 멈춥니다.
-- macOS 통화 배너를 손쉬운 사용으로 읽고 그 버튼을 눌러 동작합니다(시스템 통화 서비스는 Apple 앱 전용). 설정 → 통화에서 끌 수 있습니다.
+- macOS 통화 배너를 제어 권한으로 읽고 그 버튼을 눌러 동작합니다(시스템 통화 서비스는 Apple 앱 전용). 설정 → 통화에서 끌 수 있습니다.
 
 ### 시스템 HUD 대체
 음량·화면 밝기·키보드 밝기 키를 누르면 macOS HUD 대신 노치 HUD가 뜹니다. 왼쪽 아이콘, 오른쪽 숫자·가로 바·원형 중 선택. 화면 밝기는 내장 디스플레이에서 니트(숫자 위에 작은 "nit")로 보이게 할 수 있습니다. macOS 26 이상에서는 **Liquid** 디자인을 고르면 음량·밝기를 노치 아래 Liquid Glass 알약으로 보입니다: 노치의 내용이 들어가고, 노치 끝에 물방울이 매달렸다가 떨어지며 알약으로 커지고, 사라질 때는 거꾸로 들어가며 노치의 내용이 이어서 돌아옵니다. 16칸 가로 바 또는 숫자로 표시하고, 명도(검정~흰색)와 투명도(안쪽이 완전히 흐린 상태부터 배경이 선명한 상태까지, 테두리는 Liquid Glass 유지)를 조절할 수 있습니다. 음량 HUD에 출력 기기 아이콘을 표시할 수 있고, 제어 센터에서 바꾼 값도 표시할 수 있습니다.
@@ -418,7 +438,7 @@ Mission Control이 열려 있는 동안 노치가 Spaces 막대를 가리지 않
   - **시스템 모니터링**은 이 Mac의 macOS에서 읽으며 어디로도 보내지 않습니다.
   - **번역**은 macOS 번역 기능으로 이 Mac 안에서 하며 글을 어디로도 보내지 않습니다. 언어 감지도 이 Mac 안에서 합니다. 언어 내려받기는 시스템 설정에서 macOS가 합니다.
   - **코딩 에이전트**(Claude Code·Codex·Antigravity, '연결'을 누른 뒤에만)는 이 앱에서 네트워크를 쓰지 않습니다. 에이전트의 훅이 이 Mac에서 이 앱을 잠깐 실행합니다. 요청 내용, 지금 하는 작업, 질문은 내 계정만 읽을 수 있는 `~/Library/Application Support/Dynamic MacNotch/`의 파일(`agent-events`, `agent-ask`)로 오가고, 시스템 알림에는 id만 실립니다. 파일은 읽자마자 지우고, 남은 것은 앱을 켤 때 지웁니다. 명령 안의 비밀번호·토큰은 노치에서 가려 보입니다.
-  - **재생 소스 YouTube**는 YouTube와 YouTube Music을 구분하려고 손쉬운 사용 권한으로 재생 중인 브라우저의 창·탭 제목을 읽고, 브라우저가 재생 위치를 알려 주지 않으면 같은 방법으로 페이지의 재생 막대를 읽습니다. 저장하거나 보내지 않습니다.
+  - **재생 소스 YouTube**는 YouTube와 YouTube Music을 구분하려고 제어 권한으로 재생 중인 브라우저의 창·탭 제목을 읽고, 브라우저가 재생 위치를 알려 주지 않으면 같은 방법으로 페이지의 재생 막대를 읽습니다. 저장하거나 보내지 않습니다.
   - **AI 채팅**(기본 꺼짐, 질문할 때만): 질문, 그 채팅의 최근 대화, 답변 지침, 내가 첨부한 파일을 내가 고른 회사(Anthropic, OpenAI, Google)로 보내며, 전송된 내용은 각 회사의 정책을 따릅니다. 클립보드·화면·파일을 앱이 알아서 보내지 않고, 직접 첨부한 것만 보냅니다. 사진은 긴 변 1568픽셀로 줄이고 위치 정보를 지운 뒤 보냅니다. 웹 검색은 필요할 때만 그 회사의 검색 도구로 합니다. 링크는 누를 때만 열립니다.
 - 저장 위치: `~/Library/Preferences/com.dynamicmacnotch.app.plist`, `~/Library/Application Support/Dynamic MacNotch/`(트레이, 에이전트 전달 파일), `~/Library/Application Support/DynamicMacNotch/`(메모, 채팅, 번역), `~/Library/Caches/Dynamic MacNotch/`(가사, 최대 200곡. 가사를 끄면 지움). AI 사용량 로그인 때문에 macOS가 `~/Library/WebKit/com.dynamicmacnotch.app`, `~/Library/HTTPStorages/com.dynamicmacnotch.app*`, `~/Library/Caches/com.dynamicmacnotch.app`에도 저장합니다. 지우는 방법은 [앱 지우기](#앱-지우기)에 있습니다. 스크린샷 카드에서 끌거나 에어드랍한 스크린샷은 임시 파일로 만들었다가 10분 뒤나 앱을 끌 때 지웁니다.
 - **AI 채팅 데이터:** API 키는 macOS 키체인에 저장합니다. 대화 내용과 첨부 파일은 `~/Library/Application Support/DynamicMacNotch/Chats/`에 **암호화 없이** 저장되며 내 macOS 계정만 읽을 수 있습니다. 답변 지침은 설정과 함께 저장됩니다. 설정 → AI 채팅 → **캐시 비우기**로 저장된 대화와 첨부 파일을 한 번에 지울 수 있습니다. 파일을 보내는 동안에는 요청 본문이 앱의 임시 폴더에 잠깐 있었다가 바로 지워집니다.

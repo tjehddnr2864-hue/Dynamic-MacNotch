@@ -101,7 +101,7 @@ struct PermissionsView: View {
                             }
                         }
                     }
-                    Text(T("앱을 새 버전으로 바꾼 뒤 손쉬운 사용·입력 모니터링이 허용돼 있는데도 동작하지 않으면, 시스템 설정에서 Dynamic MacNotch 항목을 지우고(−) 다시 허용하세요.", "If Accessibility or Input Monitoring stops working after updating the app even though it is allowed, remove Dynamic MacNotch from that list in System Settings (−) and allow it again."))
+                    Text(T("앱을 새 버전으로 바꾼 뒤 ‘\(ControlAccess.name)’, ‘입력 모니터링’이 허용돼 있는데도 동작하지 않으면, 시스템 설정에서 Dynamic MacNotch 항목을 지우고(−) 다시 허용하세요.", "If “\(ControlAccess.name)” or “Input Monitoring” stops working after updating the app even though it is allowed, remove Dynamic MacNotch from that list in System Settings (−) and allow it again."))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
@@ -170,7 +170,10 @@ struct PermissionRow: View {
                 .background(Color.accentColor.opacity(0.12), in: RoundedRectangle(cornerRadius: 7))
             VStack(alignment: .leading, spacing: 2) {
                 Text(kind.title).font(.body.weight(.medium))
-                Text(kind.purpose).font(.caption).foregroundStyle(.secondary)
+                Text(kind.purpose).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if let guide = kind.guide(status) {
+                    Text(guide).font(.caption).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer()
             badge
@@ -196,7 +199,7 @@ struct PermissionRow: View {
         case .granted: .green
         case .denied: .red
         case .needsAppRunning, .unknown: .gray
-        case .notDetermined: .orange
+        case .notDetermined, .partial: .orange
         }
         return Text(status.label)
             .font(.caption.weight(.semibold))

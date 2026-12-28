@@ -38,15 +38,16 @@ enum Helper {
     }
 }
 
-/// 설정 창의 HUD 상태 표시용 (도우미 프로세스에서는 손쉬운 사용 허용 여부로 판단)
+/// 설정 창의 HUD 상태 표시용 (도우미 프로세스에서는 제어 권한으로 판단)
 final class HUDStatus: ObservableObject {
-    @Published private(set) var active = AXIsProcessTrusted()
+    @Published private(set) var access = ControlAccess.current
+    var active: Bool { access == .all }
     private var timer: Timer?
 
     init() {
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
-            let v = AXIsProcessTrusted()
-            if self?.active != v { self?.active = v }
+            let v = ControlAccess.current
+            if self?.access != v { self?.access = v }
         }
         t.tolerance = 0.3
         RunLoop.main.add(t, forMode: .common)

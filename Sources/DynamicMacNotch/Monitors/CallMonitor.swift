@@ -211,13 +211,18 @@ final class CallMonitor: ObservableObject {
             self?.observers[app.processIdentifier] = nil
             self?.refreshSoon()
         }
+        watchRunning()
+    }
+
+    /// 이미 떠 있는 앱을 지켜본다. 앱을 켠 뒤에 권한을 허용했을 때도 부른다 (다시 시작하지 않아도 통화가 보이게)
+    func watchRunning() {
         for app in NSWorkspace.shared.runningApplications { watch(app) }
     }
 
     /// 알림 배너·전화 앱의 창이 생기거나 사라질 때만 깨어난다.
     private func watch(_ app: NSRunningApplication) {
-        guard AXIsProcessTrusted(), let id = app.bundleIdentifier,
-              (Self.bannerApps + Self.callApps).contains(id), observers[app.processIdentifier] == nil else { return }
+        guard let id = app.bundleIdentifier, (Self.bannerApps + Self.callApps).contains(id),
+              observers[app.processIdentifier] == nil, ControlAccess.allows(id) else { return }
         let pid = app.processIdentifier
         var observer: AXObserver?
         let callback: AXObserverCallback = { _, _, note, refcon in
@@ -271,7 +276,7 @@ final class CallMonitor: ObservableObject {
         axSawCall = false
         guard AXIsProcessTrusted() else { return nil }
         // 수신 배너: '수락/받기' 버튼이 있는 알림
-        for app in running(Self.bannerApps + Self.callApps) {
+        for app in running(Self.bannerApps + Self.callApps) where ControlAccess.allows(app.bundleIdentifier) {
             for window in AXControl.windows(of: app.processIdentifier) {
                 let found = AXControl.search(window)
                 if found.callContext { axSawCall = true }

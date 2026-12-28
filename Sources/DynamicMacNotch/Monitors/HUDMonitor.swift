@@ -12,6 +12,9 @@ final class HUDMonitor: ObservableObject {
     private let center: ActivityCenter
     private let settings = AppSettings.shared
     private var tap: CFMachPort?
+    private var tapSource: CFRunLoopSource?
+    /// 앱을 켠 뒤에 전체 제어가 허용됐을 때 한 번 (AppDelegate가 연결)
+    var onAccessGranted: (() -> Void)?
     private var retryTimer: Timer?
     private var lastOwnChange = Date.distantPast
     private var lastDisplay: Float?
@@ -33,12 +36,17 @@ final class HUDMonitor: ObservableObject {
 
     func start() {
         installTap()
-        if tap == nil {
-            // 손쉬운 사용 권한이 허용될 때까지 3초마다 다시 시도한다.
+        if tap == nil || ControlAccess.current != .all {
+            // 전체 제어가 허용될 때까지 3초마다 다시 시도한다.
+            // 일부 앱만 허용된 동안(macOS 27.3+)에는 탭이 만들어져도 키가 오지 않을 수 있어, 전체 허용이 되면 새로 만든다.
             let t = Timer(timeInterval: 3, repeats: true) { [weak self] timer in
                 guard let self else { return timer.invalidate() }
+                guard ControlAccess.current == .all else { return self.installTap() }
+                self.removeTap()
                 self.installTap()
-                if self.tap != nil { timer.invalidate() }
+                guard self.tap != nil else { return }
+                timer.invalidate()
+                self.onAccessGranted?()
             }
             t.tolerance = 1
             RunLoop.main.add(t, forMode: .common)
@@ -69,10 +77,20 @@ final class HUDMonitor: ObservableObject {
             userInfo: refcon
         ) else { return }
         tap = port
-        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        tapSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), tapSource, .commonModes)
         CGEvent.tapEnable(tap: port, enable: true)
         tapActive = true
+    }
+
+    private func removeTap() {
+        guard let port = tap else { return }
+        CGEvent.tapEnable(tap: port, enable: false)
+        if let tapSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), tapSource, .commonModes) }
+        CFMachPortInvalidate(port)
+        tap = nil
+        tapSource = nil
+        tapActive = false
     }
 
     private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {

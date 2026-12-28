@@ -84,7 +84,7 @@ struct CallSettingsPage: View {
 
     var body: some View {
         SettingsForm {
-            SettingsSection(SectionTitle.show, footer: T("손쉬운 사용 권한이 필요합니다.", "Requires Accessibility permission."), more: T("수신 전화는 상세 카드(받기·거절), 통화 중에는 노치 양옆에 경과 시간을 표시합니다. 손쉬운 사용 권한이 필요합니다.", "Incoming calls show a detailed card (Accept, Decline); during a call the notch shows the elapsed time. Requires Accessibility permission.")) {
+            SettingsSection(SectionTitle.show, footer: T("‘\(ControlAccess.name)’ 권한이 필요합니다.", "Requires “\(ControlAccess.name)” permission."), more: T("수신 전화는 상세 카드(받기·거절), 통화 중에는 노치 양옆에 경과 시간을 표시합니다. ‘\(ControlAccess.name)’ 권한이 필요합니다.", "Incoming calls show a detailed card (Accept, Decline); during a call the notch shows the elapsed time. Requires “\(ControlAccess.name)” permission.")) {
                 Toggle(T("수신 전화와 통화", "Incoming and active calls"), detail: T("iPhone 연속성과 FaceTime 오디오 통화를 보입니다.", "From iPhone (Continuity) and FaceTime audio."), isOn: $settings.callEnabled)
             }
             PreviewSection([(.callIncoming, T("수신 전화", "Incoming Call")), (.callActive, T("통화 중", "On a Call"))])
@@ -131,7 +131,7 @@ struct HUDSettingsPage: View {
             SettingsSection(SectionTitle.show) {
                 LabeledContent(T("상태", "Status")) {
                     HStack {
-                        Text(hud.active ? T("동작 중", "Active") : T("손쉬운 사용 권한 필요", "Accessibility permission needed"))
+                        Text(hud.active ? T("동작 중", "Active") : hud.access == .someApps ? T("일부 앱만 허용됨", "Some apps only") : T("권한 필요", "Permission needed"))
                             .foregroundStyle(hud.active ? .green : .orange)
                         if !hud.active {
                             Button(T("권한 관리…", "Permissions…"), action: openPermissions)

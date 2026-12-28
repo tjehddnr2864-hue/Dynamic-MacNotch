@@ -19,11 +19,12 @@ enum PermissionTier: Int, CaseIterable {
 }
 
 enum PermissionStatus: Equatable {
-    case granted, notDetermined, denied, needsAppRunning, unknown
+    case granted, partial, notDetermined, denied, needsAppRunning, unknown
 
     var label: String {
         switch self {
         case .granted: return T("허용됨", "Allowed")
+        case .partial: return T("일부 앱만", "Some Apps Only")
         case .notDetermined: return T("필요", "Needed")
         case .denied: return T("거부됨", "Denied")
         case .needsAppRunning: return T("앱 실행 필요", "App must be running")
@@ -41,7 +42,7 @@ enum PermissionKind: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .accessibility: return T("손쉬운 사용", "Accessibility")
+        case .accessibility: return ControlAccess.name
         case .inputMonitoring: return T("입력 모니터링", "Input Monitoring")
         case .screenRecording: return T("화면 및 시스템 오디오 녹음", "Screen & System Audio Recording")
         case .camera: return T("카메라", "Camera")
@@ -101,6 +102,19 @@ enum PermissionKind: String, CaseIterable, Identifiable {
         }
     }
 
+    /// 아직 허용되지 않았을 때 줄 아래에 보이는 방법 (버튼만으로 끝나지 않는 권한만)
+    func guide(_ status: PermissionStatus) -> String? {
+        guard status != .granted else { return nil }
+        switch self {
+        case .accessibility:
+            return ControlAccess.Era.current.guide(status == .partial ? .someApps : .none)
+        case .fullDisk:
+            guard #available(macOS 27.3, *) else { return nil }
+            return T("시스템 설정이 열리면 ‘전체 디스크 접근 권한’을 눌러 Dynamic MacNotch를 허용하세요.", "When System Settings opens, click “Full Disk Access” and allow Dynamic MacNotch.")
+        default: return nil
+        }
+    }
+
     /// 허용 후 앱을 다시 시작해야 반영되는 권한.
     var needsRelaunch: Bool { self == .inputMonitoring || self == .screenRecording }
 
@@ -116,7 +130,12 @@ enum PermissionKind: String, CaseIterable, Identifiable {
         case .location: anchor = "Privacy_LocationServices"
         case .automation: anchor = "Privacy_Automation"
         case .focus: anchor = "Privacy_Focus"
-        case .fullDisk: anchor = "Privacy_AllFiles"
+        case .fullDisk:
+            // macOS 27.3부터 '전체 디스크 접근 권한'으로 바로 가는 주소가 없어져, 그 위 화면을 연다 (`guide`가 다음 단계를 알려 준다)
+            if #available(macOS 27.3, *) {
+                return URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension")
+            }
+            anchor = "Privacy_AllFiles"
         case .files: anchor = "Privacy_FilesAndFolders"
         case .notifications:
             return URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
@@ -168,7 +187,7 @@ final class PermissionsManager: NSObject, ObservableObject, CLLocationManagerDel
 
     func refresh() {
         var s: [PermissionKind: PermissionStatus] = [:]
-        s[.accessibility] = AXIsProcessTrusted() ? .granted : .notDetermined
+        s[.accessibility] = Self.map(ControlAccess.current)
         s[.inputMonitoring] = CGPreflightListenEventAccess() ? .granted : .notDetermined
         s[.screenRecording] = CGPreflightScreenCaptureAccess() ? .granted : .notDetermined
         s[.camera] = Self.map(AVCaptureDevice.authorizationStatus(for: .video))
@@ -200,8 +219,7 @@ final class PermissionsManager: NSObject, ObservableObject, CLLocationManagerDel
     func request(_ kind: PermissionKind) {
         switch kind {
         case .accessibility:
-            let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-            if !AXIsProcessTrustedWithOptions([key: true] as CFDictionary) { openSettings(kind) }
+            if !ControlAccess.request() { openSettings(kind) }
         case .inputMonitoring:
             if !CGRequestListenEventAccess() { openSettings(kind) }
         case .screenRecording:
@@ -363,6 +381,14 @@ final class PermissionsManager: NSObject, ObservableObject, CLLocationManagerDel
     }
 
     // MARK: - 상태 매핑
+
+    static func map(_ s: ControlAccess) -> PermissionStatus {
+        switch s {
+        case .all: return .granted
+        case .someApps: return .partial
+        case .none: return .notDetermined
+        }
+    }
 
     private static func map(_ s: AVAuthorizationStatus) -> PermissionStatus {
         switch s {

@@ -101,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self, self.settings.fullscreenCompact, let notch = self.notch else { return false }
             return notch.vm.context.fullscreen
         }
+        hud.onAccessGranted = { [weak self] in self?.call.watchRunning() }
         hud.passToSystem = { [weak self] in self?.hub?.focusedDisplayHidden ?? false }
         hud.volumeToPopup = { [weak self] in self?.hub?.flashMediaVolume() ?? false }
         media.canShowTrackPopup = { [weak self] in !(self?.hub?.anyExpanded ?? false) }

@@ -9,7 +9,7 @@ enum BrowserPosition {
 
     /// 재생 막대 찾기. 곡 제목이 창 제목에 들어 있는 창을 먼저 본다.
     static func findSlider(pid: pid_t, title: String, limit: Int = 20000) -> AXUIElement? {
-        guard AXIsProcessTrusted() else { return nil }
+        guard ControlAccess.allows(pid: pid) else { return nil }
         let app = AXUIElementCreateApplication(pid)
         var windows = (copy(app, kAXWindowsAttribute) as? [AXUIElement]) ?? []
         let wanted = title.lowercased()

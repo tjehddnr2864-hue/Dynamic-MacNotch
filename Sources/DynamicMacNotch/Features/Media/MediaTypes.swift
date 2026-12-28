@@ -83,7 +83,7 @@ enum YouTubeSite: Equatable {
 
     /// 앱의 창 제목과 탭 제목 (손쉬운 사용 권한 필요, 메뉴는 보지 않음). 백그라운드에서 부른다.
     static func windowAndTabTitles(pid: pid_t, limit: Int = 4000) -> [String] {
-        guard AXIsProcessTrusted() else { return [] }
+        guard ControlAccess.allows(pid: pid) else { return [] }
         var titles: [String] = [], stack = [AXUIElementCreateApplication(pid)], visited = 0
         while let element = stack.popLast(), visited < limit {
             visited += 1

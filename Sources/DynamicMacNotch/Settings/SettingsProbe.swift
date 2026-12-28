@@ -27,6 +27,20 @@ enum SettingsProbe {
             restore(saved.2, "memoryLimitMB")
         }
 
+        // 제어 권한: 앱 몇 개만 허용한 것을 전체 허용으로 보지 않는다
+        check(ControlAccess.resolve(trusted: true, trustedForAll: true) == .all, "control access: all")
+        check(ControlAccess.resolve(trusted: true, trustedForAll: false) == .someApps, "control access: some apps is not all")
+        check(ControlAccess.resolve(trusted: false, trustedForAll: false) == .none, "control access: none")
+        check(PermissionsManager.map(ControlAccess.someApps) == .partial && PermissionsManager.map(ControlAccess.all) == .granted, "some apps is not shown as allowed")
+        check(Set(ControlAccess.Era.allCases.map(\.name)).count == 3, "each macOS era has its own permission name")
+        check(ControlAccess.Era.protectionOverride.guide(.none) != nil && ControlAccess.Era.protectionOverride.guide(.someApps) != nil
+              && ControlAccess.Era.protectionOverride.guide(.all) == nil, "27.3 guide only while something is missing")
+        check(ControlAccess.Era.accessibility.guide(.none) == nil && ControlAccess.Era.deviceControl.guide(.none) == nil, "older macOS needs no guide")
+        check(PermissionKind.allCases.allSatisfy { $0.settingsURL != nil && $0.guide(.granted) == nil }, "every permission has a settings link")
+        if #available(macOS 27.3, *) {
+            check(PermissionKind.fullDisk.settingsURL?.absoluteString.contains("Privacy_AllFiles") == false, "no unsupported Full Disk Access link")
+        }
+
         let keys = settings.settingKeys
         print("settings declared=\(keys.count)")
         check(Set(keys).count == keys.count, "setting keys are unique")
