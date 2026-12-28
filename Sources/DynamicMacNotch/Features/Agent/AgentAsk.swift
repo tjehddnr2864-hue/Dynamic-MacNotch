@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// 코딩 에이전트가 작업 중에 묻는 것(선택 질문·실행 허락)을 노치에서 답한다.
@@ -9,6 +10,8 @@ import SwiftUI
 ///
 /// - Claude Code: AskUserQuestion(PreToolUse 훅이 답을 넣음, 2026-11 실제 확인)과 실행 허락(PermissionRequest 훅).
 /// - Codex: 실행 허락(PermissionRequest 훅)만. 선택 질문에 답하는 훅은 없다.
+/// - Claude 앱의 추천: 작업을 마치며 띄우는 다음 할 일(wrap_up 도구)을 기억해 두었다가, 끝나면(Stop) 완료 알림에서 고르게 한다.
+///   Stop 훅(asyncRewake)이 뒤에서 기다리다가 고른 글을 표준 오류로 쓰고 종료 코드 2로 끝나면 쉬던 세션이 이어서 일한다.
 /// - Antigravity: 선택 질문(ask_question)을 알리기만 한다. 훅으로 답할 수 없어 누르면 Antigravity가 열린다.
 ///
 /// 답하지 않으면 원래 화면(터미널 등)에서 묻는다: 알림을 그냥 누르거나, 그 앱으로 돌아가거나, 10분이 지나면.
@@ -32,7 +35,39 @@ enum AgentAsk {
     static let ackLimit: TimeInterval = 1.0
 
     static func source(from arguments: [String]) -> AgentSource? {
-        arguments.first { $0.hasPrefix("--agent-ask=") }.flatMap { AgentSource(rawValue: String($0.dropFirst("--agent-ask=".count))) }
+        for prefix in ["--agent-ask=", "--agent-next="] {
+            if let a = arguments.first(where: { $0.hasPrefix(prefix) }) { return AgentSource(rawValue: String(a.dropFirst(prefix.count))) }
+        }
+        return nil
+    }
+
+    // MARK: - 작업을 마친 뒤의 추천
+
+    /// Claude 앱이 작업을 마칠 때 다음 할 일을 띄우는 도구. 문서에 없는 도구라, 모양이 다르면 추천이 없는 것으로 본다.
+    static let suggestTool = "mcp__ccd_turn__wrap_up"
+    static let maxSuggestions = 4
+
+    /// 도구 입력 {"ask": …, "actions": [{"label", "line"?, "message"?}]} → 고를 추천. 없으면 nil.
+    static func suggestion(tool: String, input: [String: Any]) -> Question? {
+        guard tool == suggestTool else { return nil }
+        func text(_ d: [String: Any], _ key: String, _ limit: Int) -> String {
+            AgentNotify.oneLine(visible((d[key] as? String ?? "").replacingOccurrences(of: "\n", with: " ")), limit: limit)
+        }
+        var seen = Set<String>()
+        let options: [Option] = (input["actions"] as? [[String: Any]] ?? []).compactMap { a in
+            let label = text(a, "label", 60)
+            guard !label.isEmpty, seen.insert(label).inserted else { return nil }
+            let message = (a["message"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return Option(label: label, detail: text(a, "line", 120), send: String((message.isEmpty ? label : message).prefix(4000)))
+        }
+        guard !options.isEmpty else { return nil }
+        let ask = text(input, "ask", 120)
+        return Question(question: ask.isEmpty ? T("다음으로 무엇을 할까요?", "What's next?") : ask, header: "", options: Array(options.prefix(maxSuggestions)), multiSelect: false)
+    }
+
+    /// 쉬던 Claude에게 전할 글. 훅으로 가는 글은 승인으로 치지 않으므로, 승인이 필요하면 다시 묻게 한다.
+    static func nextMessage(_ choice: String) -> String {
+        "The user picked this suggested next step in the Dynamic MacNotch notch app: \(choice)\nContinue with it. If a step needs the user's approval, ask first."
     }
 
     // MARK: - 앱 자체 승인 카드
@@ -50,7 +85,12 @@ enum AgentAsk {
 
     // MARK: - 주고받는 내용
 
-    struct Option: Codable, Equatable { var label: String; var detail: String }
+    struct Option: Codable, Equatable {
+        var label: String
+        var detail: String
+        /// 고르면 보낼 글 (추천만. 화면에는 label을 보인다)
+        var send = ""
+    }
 
     struct Question: Codable, Equatable {
         var question: String
@@ -59,7 +99,7 @@ enum AgentAsk {
         var multiSelect: Bool
     }
 
-    enum Kind: String, Codable { case question, permission, notice }
+    enum Kind: String, Codable { case question, permission, notice, next }
 
     struct Request: Codable, Identifiable, Equatable {
         var id: String
@@ -73,6 +113,8 @@ enum AgentAsk {
         /// 실행 허락: 무엇을 하려는지 (도구 이름, 명령·파일)
         var tool: String = ""
         var detail: String = ""
+        /// 추천: 어느 세션이 끝났는지
+        var session: String = ""
         var created = Date()
 
         var agent: AgentSource { AgentSource(rawValue: source) ?? .claude }
@@ -110,6 +152,11 @@ enum AgentAsk {
             request.kind = .permission
             request.tool = tool
             request.detail = permissionDetail(toolInput)
+        case (.claude, "Stop"):
+            // 추천 내용은 본 앱이 기억하고 있다. 없으면 본 앱이 바로 돌려보낸다.
+            request.session = input["session_id"] as? String ?? ""
+            guard !request.session.isEmpty else { return nil }
+            request.kind = .next
         default:
             return nil
         }
@@ -160,6 +207,8 @@ enum AgentAsk {
     static func output(for reply: Reply, request: Request, input: [String: Any]) -> String? {
         let body: [String: Any]
         switch (request.kind, reply.kind) {
+        case (.next, .answer):
+            return reply.message.isEmpty ? nil : nextMessage(reply.message)
         case (.question, .answer):
             var updated = input["tool_input"] as? [String: Any] ?? [:]
             updated["answers"] = reply.answers
@@ -233,7 +282,9 @@ enum AgentAsk {
             exit(0)
         }
 
-        guard var request = request(from: input, source: source) else { exit(0) }
+        // 노치 채팅이 띄운 CLI는 추천을 기다리지 않는다
+        guard var request = request(from: input, source: source),
+              request.kind != .next || ProcessInfo.processInfo.environment["DMN_CHAT"] == nil else { exit(0) }
         let host = AgentNotify.guiHost()
         request.hostBundle = host?.bundleIdentifier ?? ""
         request.hostPID = Int(host?.processIdentifier ?? 0)
@@ -242,6 +293,11 @@ enum AgentAsk {
         func finish(_ text: String?) -> Never {
             try? FileManager.default.removeItem(at: requestFile(id))
             try? FileManager.default.removeItem(at: replyFile(id))
+            // 추천: 표준 오류의 글과 종료 코드 2가 쉬던 세션을 깨운다 (asyncRewake)
+            if let text, request.kind == .next {
+                try? FileHandle.standardError.write(contentsOf: Data((text + "\n").utf8))
+                exit(2)
+            }
             if let text { try? FileHandle.standardOutput.write(contentsOf: Data((text + "\n").utf8)) }
             exit(0)
         }
@@ -337,6 +393,8 @@ final class AgentAskStore: ObservableObject {
     func start(center: ActivityCenter) {
         self.center = center
         AgentAsk.sweep()
+        // 추천 알림이 사라지면 기다리던 훅도 끝낸다 (바뀐 뒤의 값을 본다)
+        nextWatch = center.$transient.dropFirst().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.dropFinishedNext() }
         let dnc = DistributedNotificationCenter.default()
         observers.append(dnc.addObserver(forName: AgentAsk.requestNote, object: nil, queue: .main) { [weak self] note in
             guard let id = note.object as? String, AgentAsk.isValidID(id) else { return }
@@ -360,6 +418,7 @@ final class AgentAskStore: ObservableObject {
     private func received(_ id: String) {
         guard let request = AgentAsk.read(AgentAsk.Request.self, from: AgentAsk.requestFile(id)) else { return }
         let settings = AppSettings.shared
+        if request.kind == .next { return receivedNext(request) }
         if request.kind == .notice {
             try? FileManager.default.removeItem(at: AgentAsk.requestFile(id))
             guard settings.agentAsk, !isViewing(request) else { return }
@@ -376,6 +435,8 @@ final class AgentAskStore: ObservableObject {
     }
 
     private func append(_ request: AgentAsk.Request) {
+        // 질문이 먼저다: 떠 있던 추천은 물러난다
+        for r in requests where r.kind == .next { release(r) }
         requests.append(request)
         publish()
         announce(request)
@@ -385,6 +446,68 @@ final class AgentAskStore: ObservableObject {
                 self?.remove { r in r.kind == .notice || r.hookPID < 0 ? Date().timeIntervalSince(r.created) > AgentAsk.waitLimit : kill(pid_t(r.hookPID), 0) != 0 }
             }
         }
+    }
+
+    // MARK: 작업을 마친 뒤의 추천
+
+    /// 세션마다 마지막 추천. 열쇠는 세션
+    private var suggestions: [String: (question: AgentAsk.Question, at: Date)] = [:]
+    /// 추천을 붙여 완료를 알린 세션 (기존 완료 알림을 또 띄우지 않는다)
+    var nextShown: [String: Date] = [:]
+    /// 길게 눌러 선택지를 연 추천
+    private var openedNext: String?
+    private var nextWatch: AnyCancellable?
+    /// 질문 팝업이 열려 있는지 (AppDelegate가 정한다)
+    var isPageOpen: (() -> Bool)?
+    /// 추천이 붙은 완료 알림이 떠 있는 시간: 읽고 길게 누를 수 있게 조금 길게
+    static var nextDuration: TimeInterval {
+        #if DEV
+        if let s = ProcessInfo.processInfo.environment["DMN_NEXT_SECONDS"].flatMap(TimeInterval.init) { return s }
+        #endif
+        return 10
+    }
+
+    func suggest(session: String, _ question: AgentAsk.Question, now: Date = Date()) {
+        suggestions = suggestions.filter { now.timeIntervalSince($0.value.at) < AgentAsk.waitLimit }
+        suggestions[session] = (question, now)
+    }
+
+    /// 새 요청을 보냈다 (앱에서 바로 답한 경우도): 지난 추천은 잊는다
+    func prompted(session: String) {
+        suggestions[session] = nil
+        nextShown[session] = nil
+        for r in requests where r.kind == .next && r.session == session { release(r) }
+    }
+
+    func expectsNext(_ session: String) -> Bool { suggestions[session] != nil }
+    func showedNext(_ session: String) -> Bool { nextShown[session].map { Date().timeIntervalSince($0) < 10 } ?? false }
+
+    private func receivedNext(_ request: AgentAsk.Request) {
+        DistributedNotificationCenter.default().postNotificationName(AgentAsk.ackNote, object: request.id, userInfo: ["pid": Int(getpid())], deliverImmediately: true)
+        let settings = AppSettings.shared
+        // 추천이 없거나, 끄거나, 그 앱을 보고 있거나, 다른 질문이 기다리면 추천 없이 (기존 완료 알림만)
+        guard let found = suggestions.removeValue(forKey: request.session), Date().timeIntervalSince(found.at) < AgentAsk.waitLimit,
+              settings.agentAlerts, settings.agentAsk, !isViewing(request), requests.isEmpty else { return reply(request, .init(kind: .release)) }
+        nextShown = nextShown.filter { Date().timeIntervalSince($0.value) < 10 }
+        nextShown[request.session] = Date()
+        center?.dismissTransient(kind: .agent)   // 기존 완료 알림이 한발 먼저 떴으면 바꾼다
+        var r = request
+        r.questions = [found.question]
+        append(r)
+    }
+
+    /// 길게 눌러 여는 순간: 알림 시간이 지나도 팝업이 남게 한다
+    func openNext() {
+        guard let r = current, r.kind == .next else { return }
+        openedNext = r.id
+        publish()
+    }
+
+    /// 알림이 사라졌거나 고르지 않고 팝업을 닫은 추천을 끝낸다
+    func dropFinishedNext() {
+        guard let center, let r = requests.first(where: { $0.kind == .next }), isPageOpen?() != true else { return }
+        if openedNext != r.id, center.transient?.targetID == r.id || center.isPending(.agentAsk) { return }
+        release(r)
     }
 
     // MARK: 앱 자체 승인 카드 (화면 제어 등)
@@ -438,7 +561,14 @@ final class AgentAskStore: ObservableObject {
 
     // MARK: 답하기
 
-    func answer(_ request: AgentAsk.Request, answers: [String: String]) { reply(request, .init(kind: .answer, answers: answers)) }
+    func answer(_ request: AgentAsk.Request, answers: [String: String]) {
+        if request.kind == .next {
+            nextShown[request.session] = nil   // 이어서 한 일이 금방 끝나도 그 완료 알림은 뜨게
+            let option = request.questions.first?.options.first { answers.values.contains($0.label) }
+            return reply(request, .init(kind: .answer, message: option?.send ?? ""))
+        }
+        reply(request, .init(kind: .answer, answers: answers))
+    }
     func allow(_ request: AgentAsk.Request) { reply(request, .init(kind: .allow)) }
     func deny(_ request: AgentAsk.Request, message: String) { reply(request, .init(kind: .deny, message: message)) }
 
@@ -487,9 +617,10 @@ final class AgentAskStore: ObservableObject {
 
     private func publish() {
         guard let center else { return }
-        guard let r = current else { return center.removePersistent(.agentAsk) }
+        // 추천은 완료 알림과 그 팝업에만 있고, 접힌 노치에 남기지 않는다
+        guard let r = current, r.kind != .next || openedNext == r.id else { return center.removePersistent(.agentAsk) }
         let more = requests.count > 1 ? " +\(requests.count - 1)" : ""
-        let label = r.kind == .permission ? T("허락", "Allow?") : r.isCard ? T("승인", "Approve") : T("질문", "Question")
+        let label = r.kind == .permission ? T("허락", "Allow?") : r.isCard ? T("승인", "Approve") : r.kind == .next ? T("추천", "Next") : T("질문", "Question")
         center.setPersistent(NotchActivity(
             kind: .agentAsk, priority: ActivityPriority.agentAsk, symbol: r.agent.symbol, tint: r.agent.tint,
             value: .text(label + more), title: r.project.isEmpty ? r.agent.name : "\(r.agent.name) · \(r.project)",
@@ -499,6 +630,17 @@ final class AgentAskStore: ObservableObject {
     /// 새 질문: 먼저 상세 카드로 크게 알린다. 그동안 조작하지 않으면(커서를 올리면 멈춤) 접혀서 노치 맨 앞에 남는다.
     /// 카드를 누르면 그 앱이 열리고, 길게 누르면 선택지 팝업이 열린다 (접힌 상태와 같음).
     private func announce(_ r: AgentAsk.Request) {
+        if r.kind == .next {
+            // 작업 완료 알림에 '길게 눌러 옵션 보기'를 붙인 것
+            var done = NotchActivity(
+                kind: .agentAsk, priority: ActivityPriority.info, presentation: .detail, duration: Self.nextDuration,
+                symbol: r.agent.symbol, tint: r.agent.tint, value: .text(T("완료", "Done")),
+                title: r.project.isEmpty ? T("\(r.agent.name) 작업 완료", "\(r.agent.name) Finished") : "\(r.agent.name) · \(r.project)",
+                subtitle: T("길게 눌러 옵션 보기", "Long-press for options"), targetApp: r.target)
+            done.targetID = r.id
+            center?.post(done)
+            return
+        }
         let label = r.kind == .permission ? T("허락", "Allow?") : r.isCard ? T("승인", "Approve") : T("질문", "Question")
         var card = NotchActivity(
             kind: .agentAsk, priority: ActivityPriority.agentAsk, presentation: .detail, duration: Self.cardDuration,
@@ -534,6 +676,7 @@ final class AgentAskStore: ObservableObject {
     /// 미리보기: 실제 에이전트 없이 질문 하나를 띄운다 (답은 아무 데도 보내지 않음)
     func preview(_ request: AgentAsk.Request) {
         requests.removeAll { $0.hookPID == -1 }
+        for r in requests where r.kind == .next { release(r) }
         var r = request
         r.hookPID = -1
         requests.insert(r, at: 0)

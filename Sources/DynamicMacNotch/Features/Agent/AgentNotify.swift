@@ -66,7 +66,7 @@ enum AgentNotify {
         }
         // 프로젝트 폴더와 끝난 작업(사용자가 마지막으로 보낸 요청)
         var folder = FileManager.default.currentDirectoryPath
-        var task = "", failed = false
+        var task = "", failed = false, session = ""
         switch source {
         case .codex:
             // Codex는 마지막 인자로 JSON을 넘긴다: {"cwd": ..., "input-messages": [...], "last-assistant-message": ...}
@@ -80,6 +80,7 @@ enum AgentNotify {
             if let data = try? FileHandle.standardInput.readToEnd(),
                let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
                 if let cwd = obj["cwd"] as? String { folder = cwd }
+                session = obj["session_id"] as? String ?? ""
                 if let path = obj["transcript_path"] as? String { task = lastUserPrompt(transcript: path) }
             }
         case .antigravity:
@@ -96,6 +97,7 @@ enum AgentNotify {
             "project": URL(fileURLWithPath: folder).lastPathComponent,
             "task": AgentChannel.redact(oneLine(task, limit: 80)),
             "failed": failed,
+            "session": session,
             "bundle": app?.bundleIdentifier ?? "",
             "pid": Int(app?.processIdentifier ?? 0)])
         exit(0)
@@ -176,8 +178,15 @@ enum AgentNotify {
             // 그 에이전트가 돌던 앱을 지금 보고 있으면 알리지 않는다 (화면이 잠겨 있으면 보고 있는 것이 아님)
             if isViewing(source, bundle: bundle, pid: pid) { return }
             // 작업 팝업을 보던 중이라 이미 상세 완료 알림을 띄웠으면 다시 띄우지 않는다
-            guard AgentLiveStore.shared.shouldPostDone(source, project: project) else { return }
-            center.post(activity(source, project: project, task: task, target: bundle.isEmpty ? nil : "\(bundle)|\(pid)", failed: failed))
+            func post() {
+                guard AgentLiveStore.shared.shouldPostDone(source, project: project) else { return }
+                center.post(activity(source, project: project, task: task, target: bundle.isEmpty ? nil : "\(bundle)|\(pid)", failed: failed))
+            }
+            // 추천이 있으면 추천을 붙인 완료 알림이 대신 뜬다. 예전 연결이라 그 훅이 없으면 잠깐 뒤 기존 알림을 띄운다
+            let session = info["session"] as? String ?? ""
+            if AgentAskStore.shared.showedNext(session) { return }
+            guard AgentAskStore.shared.expectsNext(session) else { return post() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { if !AgentAskStore.shared.showedNext(session) { post() } }
         }
     }
 
@@ -277,7 +286,9 @@ enum AgentHooks {
     static func needsUpdate(_ s: AgentSource) -> Bool { isInstalled(s) && (!isAskInstalled(s) || !isLiveInstalled(s) || !isCurrent(s)) }
 
     /// 예전 연결에만 있던 훅이 남아 있지 않은지 (Antigravity: 도구마다 돌던 PostToolUse 실시간 작업 훅)
+    /// Claude Code: 추천을 고르는 훅(--agent-next)이 있는지
     static func isCurrent(_ s: AgentSource) -> Bool {
+        if s == .claude { return (try? String(contentsOf: claudeFile, encoding: .utf8))?.contains("--agent-next=claude") ?? false }
         guard s == .antigravity, let data = try? Data(contentsOf: antigravityFile),
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let mine = obj[antigravityHook] as? [String: Any],
@@ -303,7 +314,7 @@ enum AgentHooks {
 
     // Claude Code·Codex 훅 형식: {"hooks": {"이벤트": [{"matcher": …, "hooks": [{"type": "command", "command": …}]}]}}
 
-    private static func addHook(_ obj: inout [String: Any], event: String, matcher: String?, command: String, timeout: Int?, async: Bool = false) {
+    private static func addHook(_ obj: inout [String: Any], event: String, matcher: String?, command: String, timeout: Int?, async: Bool = false, rewake: Bool = false) {
         var hooks = obj["hooks"] as? [String: Any] ?? [:]
         var groups = hooks[event] as? [[String: Any]] ?? []
         // 같은 표시(--agent-…=…)가 이미 있으면 (실행 파일 위치가 달라도) 더하지 않는다
@@ -312,6 +323,7 @@ enum AgentHooks {
         var handler: [String: Any] = ["type": "command", "command": command]
         if let timeout { handler["timeout"] = timeout }
         if async { handler["async"] = true }
+        if rewake { handler["asyncRewake"] = true }
         var group: [String: Any] = ["hooks": [handler]]
         if let matcher { group["matcher"] = matcher }
         groups.append(group)
@@ -363,7 +375,7 @@ enum AgentHooks {
 
     /// 작업 완료(Stop), 선택 질문(PreToolUse · AskUserQuestion), 실행 허락(PermissionRequest)
     private static func installClaude() throws {
-        guard !isInstalled(.claude) || !isAskInstalled(.claude) || !isLiveInstalled(.claude) else { return }
+        guard !isInstalled(.claude) || !isAskInstalled(.claude) || !isLiveInstalled(.claude) || !isCurrent(.claude) else { return }
         var obj = try readClaude()
         addHook(&obj, event: "Stop", matcher: nil, command: "\"\(exe)\" --agent-done=claude", timeout: nil)
         let ask = "\"\(exe)\" --agent-ask=claude"
@@ -374,6 +386,8 @@ enum AgentHooks {
         for event in ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionEnd"] {
             addHook(&obj, event: event, matcher: nil, command: live, timeout: 10, async: true)
         }
+        // 작업을 마친 뒤의 추천: 뒤에서 기다리다가, 노치에서 고르면 쉬던 세션을 깨운다
+        addHook(&obj, event: "Stop", matcher: nil, command: "\"\(exe)\" --agent-next=claude", timeout: AgentAsk.hookTimeout, rewake: true)
         try writeClaude(obj)
     }
 
@@ -383,6 +397,7 @@ enum AgentHooks {
         removeHooks(&obj, marker: "--agent-done=claude")
         removeHooks(&obj, marker: "--agent-ask=claude")
         removeHooks(&obj, marker: "--agent-live=claude")
+        removeHooks(&obj, marker: "--agent-next=claude")
         try writeClaude(obj)
     }
 
@@ -608,6 +623,8 @@ enum AgentProbe {
             (ch[event] as? [[String: Any]])?.flatMap { ($0["hooks"] as? [[String: Any]]) ?? [] }.first { (($0["command"] as? String) ?? "").contains("--agent-live=claude") }
         }
         check(AgentHooks.isLiveInstalled(.claude) && liveHandlers.count == 5 && liveHandlers.allSatisfy { $0["async"] as? Bool == true }, "Claude: live hooks on five events, async so Claude never waits")
+        let nextHook = (ch["Stop"] as? [[String: Any]] ?? []).flatMap { ($0["hooks"] as? [[String: Any]]) ?? [] }.first { (($0["command"] as? String) ?? "").contains("--agent-next=claude") }
+        check(nextHook?["asyncRewake"] as? Bool == true && nextHook?["timeout"] as? Int == AgentAsk.hookTimeout && AgentHooks.isCurrent(.claude), "Claude: next-step hook waits in the background")
         // 설정 파일이 링크면 링크를 남기고 원본을 고친다
         let linked = home.appendingPathComponent("dotfiles-claude.json")
         try? fm.moveItem(at: claude, to: linked)
@@ -724,15 +741,16 @@ enum AgentProbe {
         }
 
         // 실제 훅 프로세스: 질문 → (시험 통로의 본 앱 역할) 답 → 표준 출력. 본 앱이 없으면 바로 끝난다.
-        func runHook(_ input: [String: Any], answer: AgentAsk.Reply?, ackPID: pid_t? = nil) -> (out: String, seconds: Double, request: AgentAsk.Request?) {
+        func runHook(_ input: [String: Any], answer: AgentAsk.Reply?, ackPID: pid_t? = nil) -> (out: String, err: String, status: Int32, seconds: Double, request: AgentAsk.Request?) {
             let channel = "probe-" + UUID().uuidString.prefix(8)
             let p = Process()
             p.executableURL = URL(fileURLWithPath: Bundle.main.executablePath!)
             p.arguments = ["--agent-ask=claude"]
             p.environment = ProcessInfo.processInfo.environment.merging(["DMN_ASK_CHANNEL": String(channel)]) { $1 }
-            let stdin = Pipe(), stdout = Pipe()
+            let stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
             p.standardInput = stdin
             p.standardOutput = stdout
+            p.standardError = stderr
             let dnc = DistributedNotificationCenter.default()
             var seen: AgentAsk.Request?
             let folder = AgentAsk.folder.deletingLastPathComponent().appendingPathComponent("agent-ask." + channel)
@@ -759,7 +777,9 @@ enum AgentProbe {
             let left = (try? fm.contentsOfDirectory(atPath: folder.path)) ?? []
             check(left.isEmpty, "hook cleans up its files: \(left)")
             try? fm.removeItem(at: folder)
-            return (out, Date().timeIntervalSince(start), seen)
+            p.waitUntilExit()
+            let err = String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+            return (out, err, p.terminationStatus, Date().timeIntervalSince(start), seen)
         }
         let answered = runHook(askInput, answer: .init(kind: .answer, answers: ["Pick a color": "Red"]))
         let answeredOut = object(answered.out.trimmingCharacters(in: .whitespacesAndNewlines))["hookSpecificOutput"] as? [String: Any]
@@ -792,6 +812,48 @@ enum AgentProbe {
         other.terminate()
         check(faked.out.isEmpty && faked.seconds < 3, "an ack from another program is ignored (\(String(format: "%.1f", faked.seconds))s)")
         check(AgentAsk.isThisApp(getpid()) && !AgentAsk.isThisApp(1) && !AgentAsk.isThisApp(0), "only this app's processes count")
+        // 작업을 마친 뒤의 추천
+        let wrap: [String: Any] = ["ask": "Next?", "actions": [["label": "A", "line": "do a", "message": "Please do A."], ["label": "B"], ["label": "B"], ["line": "no label"]]]
+        let q = AgentAsk.suggestion(tool: AgentAsk.suggestTool, input: wrap)
+        check(q?.question == "Next?" && q?.options.map(\.label) == ["A", "B"] && q?.options.map(\.send) == ["Please do A.", "B"] && q?.options.first?.detail == "do a", "next: suggestions from the closing tool")
+        check(AgentAsk.suggestion(tool: AgentAsk.suggestTool, input: ["recap": "x"]) == nil && AgentAsk.suggestion(tool: AgentAsk.suggestTool, input: ["actions": "odd"]) == nil
+              && AgentAsk.suggestion(tool: "mcp__other__wrap_up", input: wrap) == nil, "next: none without actions, or from another tool")
+        let wrapEvent = AgentLive.event(from: ["hook_event_name": "PreToolUse", "session_id": "s", "tool_name": AgentAsk.suggestTool, "tool_input": wrap], source: .claude)
+        check(wrapEvent?.next == q && AgentLive.event(from: ["hook_event_name": "PostToolUse", "session_id": "s", "tool_name": AgentAsk.suggestTool, "tool_input": wrap], source: .claude)?.next == nil, "next: travels with the live event")
+        let stopInput: [String: Any] = ["hook_event_name": "Stop", "session_id": "s", "cwd": "/w/Proj"]
+        check(AgentAsk.request(from: stopInput, source: .claude)?.kind == .next && AgentAsk.request(from: ["hook_event_name": "Stop"], source: .claude) == nil
+              && AgentAsk.request(from: stopInput, source: .codex) == nil, "next: only Claude's Stop with a session")
+        let picked = runHook(stopInput, answer: .init(kind: .answer, message: "Please do A."))
+        check(picked.status == 2 && picked.err.contains("Please do A.") && picked.out.isEmpty, "next: the pick goes to stderr with exit 2 (\(picked.status))")
+        let dropped = runHook(stopInput, answer: .init(kind: .release))
+        check(dropped.status == 0 && dropped.err.isEmpty && dropped.out.isEmpty && dropped.seconds < 3, "next: released quietly")
+        let nextNoApp = runHook(stopInput, answer: nil)
+        check(nextNoApp.status == 0 && nextNoApp.err.isEmpty && nextNoApp.seconds < 3, "next: no app, gives up quickly")
+        // 알림이 사라지면 추천도 끝나고, 길게 눌러 연 동안은 남는다
+        let nextStore = AgentAskStore(), nextCenter = ActivityCenter()
+        nextStore.start(center: nextCenter)
+        var pageOpen = false
+        nextStore.isPageOpen = { pageOpen }
+        if let q {
+            let sample = AgentAsk.Request(id: UUID().uuidString, source: "claude", kind: .next, project: "P", hostBundle: "", hostPID: 0, hookPID: -1, questions: [q])
+            nextStore.preview(sample)
+            check(nextCenter.transient?.targetID == sample.id && nextCenter.persistent[.agentAsk] == nil, "next: only in the alert, not left in the notch")
+            nextCenter.dismissTransient(); RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            check(nextStore.requests.isEmpty, "next: the alert ends, so do the options")
+            nextStore.preview(sample); nextStore.openNext(); pageOpen = true
+            nextCenter.dismissTransient(); RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            check(nextStore.current?.id == sample.id && nextCenter.persistent[.agentAsk] != nil, "next: stays while the popup is open")
+            pageOpen = false; nextStore.dropFinishedNext()
+            check(nextStore.requests.isEmpty && nextCenter.persistent[.agentAsk] == nil, "next: closing the popup without a pick ends it")
+            nextStore.suggest(session: "s", q)
+            let had = nextStore.expectsNext("s")
+            nextStore.prompted(session: "s")
+            check(had && !nextStore.expectsNext("s") && !nextStore.showedNext("s"), "next: a new request forgets old suggestions")
+            nextStore.preview(sample); nextStore.nextShown[sample.session] = Date()
+            nextStore.answer(sample, answers: ["Next?": "A"])
+            check(nextStore.requests.isEmpty && !nextStore.showedNext(sample.session), "next: after a pick, the follow-up's own finished alert still shows")
+            check(AgentAskPage.contentHeight(sample) <= AgentAskPage.maxContent && AgentAskPage.contentHeight(sample) > 150, "next: popup height")
+        }
         // 앱 자체 승인 카드: 도구가 바로 끝나지 않으면 알리고, 끝나면 지운다
         let access = "mcp__computer-use__request_access"
         let cardStart = AgentLive.event(from: ["hook_event_name": "PreToolUse", "session_id": "s", "tool_name": access], source: .claude)

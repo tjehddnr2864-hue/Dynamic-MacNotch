@@ -72,6 +72,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AgentLiveStore.shared.closeViewer = { [weak self] in
             for d in self?.hub.displays ?? [] where d.vm.isExpanded && d.vm.expandedPage == .activity(.agentLive) { d.vm.collapse() }
         }
+        // 추천: 질문 팝업이 열려 있는 동안 기다리고, 고르지 않고 닫으면 끝낸다
+        AgentAskStore.shared.isPageOpen = { [weak self] in
+            self?.hub.displays.contains { $0.vm.isExpanded && $0.vm.expandedPage == .activity(.agentAsk) } ?? false
+        }
         startUpdaterAndMemoryGuard()
         missionControl.onChange = { [weak self] active in self?.hub.setMissionControlActive(active) }
         missionControl.start()
@@ -148,7 +152,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] in
                 self?.timer.endEditing()
                 self?.tray.releaseViewCaches()
-                DispatchQueue.main.async { self?.hub.releaseKeyFocus() }
+                DispatchQueue.main.async {
+                    self?.hub.releaseKeyFocus()
+                    AgentAskStore.shared.dropFinishedNext()   // 고르지 않고 닫은 추천
+                }
             }
             .store(in: &cancellables)
         center.objectWillChange.merge(with: recording.objectWillChange)

@@ -26,6 +26,8 @@ enum AgentLive {
         var project: String
         /// 실행하면 에이전트 앱이 자체 승인 카드를 띄우는 도구의 이름 (AgentAsk.cardSubject). 아니면 빈 값
         var cardTool = ""
+        /// 작업을 마치며 띄운 추천 (AgentAsk.suggestion)
+        var next: AgentAsk.Question?
     }
 
     // MARK: 훅 입력 → 사건
@@ -59,7 +61,8 @@ enum AgentLive {
         // 명령·요청에 섞인 비밀번호·토큰은 가린다 (노치에 보이고 메모리에 남는 글)
         let tool = input["tool_name"] as? String ?? ""
         return Event(source: source, session: session, phase: phase, label: AgentChannel.redact(AgentNotify.oneLine(label, limit: 90)),
-                     project: URL(fileURLWithPath: folder).lastPathComponent, cardTool: AgentAsk.cardSubject(tool) == nil ? "" : tool)
+                     project: URL(fileURLWithPath: folder).lastPathComponent, cardTool: AgentAsk.cardSubject(tool) == nil ? "" : tool,
+                     next: phase == .toolStart && source == .claude ? AgentAsk.suggestion(tool: tool, input: input["tool_input"] as? [String: Any] ?? [:]) : nil)
     }
 
     /// Claude Code·Codex 도구의 이름. 에이전트가 적은 설명(description)이 있으면 그것을 쓴다.
@@ -126,6 +129,7 @@ enum AgentLive {
         // 요청·명령 글은 다른 프로세스가 볼 수 있는 알림에 싣지 않는다 (AgentChannel)
         AgentChannel.post(note, object: source.rawValue, payload: [
             "session": e.session, "phase": e.phase.rawValue, "label": e.label, "project": e.project, "card": e.cardTool,
+            "next": e.next.flatMap { try? JSONEncoder().encode($0) }.map { String(decoding: $0, as: UTF8.self) } ?? "",
             "bundle": host?.bundleIdentifier ?? "", "pid": Int(host?.processIdentifier ?? 0),
         ])
         exit(0)
@@ -176,6 +180,13 @@ final class AgentLiveStore: ObservableObject {
             // 앱 자체 승인 카드 (화면 제어 등)는 질문 알림이라 작업 표시를 꺼도 살핀다
             AgentAskStore.shared.live(source: source, session: info["session"] as? String ?? "", phase: phase, tool: info["card"] as? String ?? "",
                                       project: info["project"] as? String ?? "", hostBundle: bundle, hostPID: pid)
+            // 작업을 마치며 띄운 추천: 완료 알림에서 고르게 기억해 둔다. 새 요청을 보내면 잊는다
+            if source == .claude, let session = info["session"] as? String, !session.isEmpty {
+                if phase == .prompt { AgentAskStore.shared.prompted(session: session) }
+                if let data = (info["next"] as? String)?.data(using: .utf8), let q = try? JSONDecoder().decode(AgentAsk.Question.self, from: data) {
+                    AgentAskStore.shared.suggest(session: session, q)
+                }
+            }
             guard AppSettings.shared.agentLive else { return }
             self.apply(source: source, session: info["session"] as? String ?? "", phase: phase, label: info["label"] as? String ?? "",
                        project: info["project"] as? String ?? "", target: bundle.isEmpty ? nil : "\(bundle)|\(pid)")
@@ -269,6 +280,7 @@ final class AgentLiveStore: ObservableObject {
 
     private func announceFinished(_ s: Session) {
         closeViewer?()
+        if AgentAskStore.shared.showedNext(s.key) { return }   // 추천을 붙인 완료 알림이 이미 떴다
         center?.post(AgentNotify.activity(s.source, project: s.project, task: s.request.isEmpty ? (s.recent.first ?? "") : s.request,
                                           target: s.target, style: .detail))
         announced.append((s.source, s.project, Date()))

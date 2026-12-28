@@ -27,11 +27,12 @@ struct AgentAskPage: View {
         case .permission:
             let total = detailLines(AgentAsk.visible(r.detail)), cut = total > shownLines
             body = 18 + 8 + (r.detail.isEmpty ? 0 : CGFloat(expanded ? total : min(total, shownLines)) * 14 + 8) + (cut && !expanded ? 18 + 8 : 0) + rowHeight
-        case .question, .notice:
+        case .question, .notice, .next:
             body = r.questions.map { q in
                 lines(q.question, perLine: 34, max: 3) * 18 + 8
                     + q.options.reduce(0) { $0 + ($1.detail.isEmpty ? rowHeight : detailRowHeight) } + CGFloat(max(0, q.options.count - 1)) * rowSpacing
             }.max() ?? 40
+            if r.kind == .next { body += 14 + 8 }   // 승인 안내 한 줄
         }
         return min(maxContent, header + body + input)
     }
@@ -107,6 +108,10 @@ private struct AgentAskContent: View {
     private var main: some View {
         VStack(alignment: .leading, spacing: 8) {
             if request.kind == .permission { permission } else if let q = request.questions[safe: index] { question(q) }
+            if request.kind == .next {
+                Text(T("승인이 필요한 작업은 Claude가 다시 물어볼 수 있어요", "Claude may still ask before steps that need approval"))
+                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.45)).lineLimit(1).frame(height: 14)
+            }
         }
     }
 
@@ -264,13 +269,14 @@ private struct AgentAskContent: View {
 
     @ViewBuilder
     private var footer: some View {
-        if request.kind == .notice {
+        if request.kind == .notice || request.kind == .next {
             Button { store.openHost() } label: {
-                Text(request.isCard ? T("앱 열고 승인하기", "Open the App to Approve") : T("Antigravity에서 답하기", "Answer in Antigravity")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                Text(request.kind == .next ? T("Claude에서 열기", "Open Claude") : request.isCard ? T("앱 열고 승인하기", "Open the App to Approve") : T("Antigravity에서 답하기", "Answer in Antigravity")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 28)
                     .background(request.agent.tint.opacity(0.55), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.plain)
+            .allowsHitTesting(confirmed == nil)
         } else {
             let multi = request.kind == .question && request.questions[safe: index]?.multiSelect == true
             let canSend = !typed.isEmpty || (multi && !pickedState.wrappedValue.isEmpty)

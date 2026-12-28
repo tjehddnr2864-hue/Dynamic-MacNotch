@@ -31,7 +31,7 @@ enum PreviewID: String, CaseIterable {
     case updateDone = "update-done"
     case chatDone = "chat-done"
     // 코딩 에이전트
-    case agentDone = "agent-done", agentAsk = "agent-ask", agentAllow = "agent-allow", agentLive = "agent-live"
+    case agentDone = "agent-done", agentAsk = "agent-ask", agentAllow = "agent-allow", agentNext = "agent-next", agentLive = "agent-live"
     // 모두 끝내기
     case stopAll = "stop-all"
 }
@@ -52,7 +52,7 @@ extension PreviewID {
         case .wifiOn, .wifiOff, .wifiConnected, .wifiDisconnected, .vpnOn, .vpnOff, .hotspot,
              .airpods, .btLow, .btNoBattery, .focusOn, .focusOff, .charger, .low, .full, .agentDone:
             return .selectable
-        case .offline, .airdropReceive, .screenshot, .timerDone, .calendar, .callIncoming, .updateDone, .chatDone:
+        case .offline, .airdropReceive, .screenshot, .timerDone, .calendar, .callIncoming, .updateDone, .chatDone, .agentNext:
             return .detailOnly
         case .hudVolume, .hudBrightness, .hudKeyboard, .download, .airdropSend, .recording, .callActive, .lock, .aiUsage, .chargingPinned, .calendarPinned, .vpnPinned, .resourceLive, .monitorLive,
              .mediaStart, .mediaStop, .stopAll, .agentAsk, .agentAllow, .agentLive:
@@ -232,6 +232,15 @@ final class FeaturePreview {
                                               options: [.init(label: T("일반", "General"), detail: T("앱 전체 설정과 함께", "With app-wide settings")),
                                                         .init(label: T("노치 조작", "Notch Controls"), detail: T("클릭·호버 설정 옆", "Next to click and hover")),
                                                         .init(label: T("새 페이지", "New page"), detail: "")],
+                                              multiSelect: false)]))
+        case .agentNext:
+            // 추천이 붙은 완료 알림: 길게 누르면 선택지 (답은 아무 데도 보내지 않음)
+            AgentAskStore.shared.preview(AgentAsk.Request(
+                id: UUID().uuidString, source: AgentSource.claude.rawValue, kind: .next, project: "DynamicMacNotch", hostBundle: "", hostPID: 0, hookPID: -1,
+                questions: [AgentAsk.Question(question: T("다음으로 무엇을 할까요?", "What's next?"), header: "",
+                                              options: [.init(label: T("결과 다시 보기", "Review the result"), detail: T("바뀐 내용을 한 번 더 확인합니다", "Check the changes once more")),
+                                                        .init(label: T("간단히 설명하기", "Explain it briefly"), detail: T("무엇이 바뀌었는지 쉽게 정리합니다", "Sum up what changed")),
+                                                        .init(label: T("여기서 마치기", "Stop here"), detail: "")],
                                               multiSelect: false)]))
         case .agentLive:
             AgentLiveStore.shared.preview()

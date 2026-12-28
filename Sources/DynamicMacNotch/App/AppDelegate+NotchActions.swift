@@ -20,6 +20,7 @@ extension AppDelegate {
         // 곡 변경 알림을 길게 눌러 음악 팝업을 열면 그 알림은 여기서 끝낸다.
         // 남겨 두면 팝업을 닫은 뒤 곡 변경 알림이 다시 나와 상시 음악 항목과 엇갈린다.
         if let a = activity, a.kind == .media, center.transient?.id == a.id { center.dismissTransient(kind: .media) }
+        if activity?.kind == .agentAsk { AgentAskStore.shared.openNext() }
         guard let a = activity, !Self.pagedKinds.contains(a.kind) else { return true }
         guard hasLongPressAction(a) else { return false }
         // 상시 표시 항목(핫스팟·집중 모드 등): 팝업을 열고 다른 상시 항목을 점·스와이프로 넘겨 본다
