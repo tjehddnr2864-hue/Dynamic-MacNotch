@@ -34,7 +34,7 @@ macOS notch app: Swift, SwiftUI + AppKit, SwiftPM, no Xcode project.
 scripts/build.sh --dev          # dev build into build/ (adds -DDEV; dev commands via scripts/notchctl)
 ```
 
-After changing code, run all four probes against the dev build's executable and require 0 failures: `--display-probe`, `--settings-probe`, `--monitor-probe`, `--tray-probe`. `scripts/check-settings-ui.sh` runs on every build.
+After changing code, run all six probes against the dev build's executable and require 0 failures: `--display-probe`, `--settings-probe`, `--monitor-probe`, `--tray-probe`, `--agent-probe`, `--translate-probe`. `scripts/check-settings-ui.sh` runs on every build.
 
 - Open a dev build only with `--dev-run`; without it the build opens the installed app instead.
 - Temporary settings for a test: pass them as launch arguments (`-key value`). If you must change saved settings, export them first and restore them afterwards.
