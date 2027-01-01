@@ -33,7 +33,7 @@ struct UpdateNotesPage: View {
                     Image(systemName: "arrow.up.right.square")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 20, height: 18)
+                        .frame(width: 22, height: 20)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

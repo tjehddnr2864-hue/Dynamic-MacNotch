@@ -26,7 +26,7 @@ struct AgentAskPage: View {
         switch r.kind {
         case .permission:
             let total = detailLines(AgentAsk.visible(r.detail)), cut = total > shownLines
-            body = 18 + 8 + (r.detail.isEmpty ? 0 : CGFloat(expanded ? total : min(total, shownLines)) * 14 + 8) + (cut && !expanded ? 18 + 8 : 0) + rowHeight
+            body = 18 + 8 + (r.detail.isEmpty ? 0 : CGFloat(expanded ? total : min(total, shownLines)) * 14 + 8) + (cut && !expanded ? 20 + 8 : 0) + rowHeight
         case .question, .notice, .next:
             body = r.questions.map { q in
                 lines(q.question, perLine: 34, max: 3) * 18 + 8
@@ -110,7 +110,7 @@ private struct AgentAskContent: View {
             if request.kind == .permission { permission } else if let q = request.questions[safe: index] { question(q) }
             if request.kind == .next {
                 Text(T("승인이 필요한 작업은 Claude가 다시 물어볼 수 있어요", "Claude may still ask before steps that need approval"))
-                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.45)).lineLimit(1).frame(height: 14)
+                    .font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1).frame(height: 14)
             }
         }
     }
@@ -124,10 +124,10 @@ private struct AgentAskContent: View {
                 .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
             Spacer(minLength: 4)
             if request.questions.count > 1, request.kind != .permission {
-                Text("\(index + 1)/\(request.questions.count)").font(.system(size: 10, weight: .medium).monospacedDigit()).foregroundStyle(.white.opacity(0.45))
+                Text("\(index + 1)/\(request.questions.count)").font(.system(size: 10, weight: .medium).monospacedDigit()).foregroundStyle(.white.opacity(0.6))
             }
             if store.requests.count > 1 {
-                Text(T("대기 \(store.requests.count - 1)", "\(store.requests.count - 1) waiting")).font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
+                Text(T("대기 \(store.requests.count - 1)", "\(store.requests.count - 1) waiting")).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
             }
         }
         .frame(height: 16)
@@ -157,7 +157,7 @@ private struct AgentAskContent: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(option.label).font(.system(size: 12, weight: .medium)).foregroundStyle(.white).lineLimit(1)
                     if !option.detail.isEmpty {
-                        Text(option.detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.5)).lineLimit(1)
+                        Text(option.detail).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
@@ -238,7 +238,7 @@ private struct AgentAskContent: View {
                 Button { store.expand(request) } label: {
                     Text(T("\(hidden)줄 더 있음 · 모두 보고 허용하기", "\(hidden) more lines · Show all to allow"))
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange)
-                        .frame(maxWidth: .infinity, alignment: .leading).frame(height: 18)
+                        .frame(maxWidth: .infinity, alignment: .leading).frame(height: 20)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -343,7 +343,7 @@ struct AskTextField: NSViewRepresentable {
         f.lineBreakMode = .byTruncatingTail
         f.cell?.isScrollable = true
         f.placeholderAttributedString = NSAttributedString(string: placeholder, attributes: [
-            .foregroundColor: NSColor.white.withAlphaComponent(0.35), .font: NSFont.systemFont(ofSize: 12)])
+            .foregroundColor: NSColor.white.withAlphaComponent(0.5), .font: NSFont.systemFont(ofSize: 12)])
         f.delegate = context.coordinator
         f.stringValue = text
         return f

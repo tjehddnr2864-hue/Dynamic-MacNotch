@@ -321,7 +321,7 @@ struct NetworkGlyph: View {
             Text("↑ " + (reading.map { Self.short($0.sent) } ?? "–"))
             Text("↓ " + (reading.map { Self.short($0.received) } ?? "–"))
         }
-        .font(.system(size: large ? 11 : 9.5, weight: .medium, design: .rounded))
+        .font(.system(size: large ? 11 : 10, weight: .medium, design: .rounded))
         .monospacedDigit()
         .foregroundStyle(.white)
         .lineLimit(1)

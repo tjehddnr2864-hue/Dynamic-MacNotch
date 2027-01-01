@@ -36,7 +36,7 @@ struct MemoPage: View {
                         let title = store.current?.title ?? ""
                         Text(title.isEmpty ? T("제목", "Title") : title)
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(.white.opacity(title.isEmpty ? 0.35 : 1))
+                            .foregroundStyle(.white.opacity(title.isEmpty ? 0.5 : 1))
                             .lineLimit(1)
                             .padding(.leading, 2)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -89,7 +89,7 @@ struct MemoPage: View {
                             if (store.current?.body ?? "").isEmpty {
                                 Text(T("내용", "Note"))
                                     .font(.system(size: 12.5))
-                                    .foregroundStyle(.white.opacity(0.3))
+                                    .foregroundStyle(.white.opacity(0.5))
                                     .padding(.leading, 2)
                                     .allowsHitTesting(false)
                             }
@@ -161,8 +161,8 @@ private struct MemoListView: View {
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(.white.opacity(m.title.isEmpty ? 0.5 : 0.95))
                             Text(m.preview.isEmpty ? Self.date(m.updated) : m.preview)
-                                .font(.system(size: 9))
-                                .foregroundStyle(.white.opacity(0.45))
+                                .font(.system(size: 10))
+                                .foregroundStyle(.white.opacity(0.6))
                         }
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -179,7 +179,7 @@ private struct MemoListView: View {
                 if !store.unreadable.isEmpty {
                     Button { NSWorkspace.shared.activateFileViewerSelecting(store.unreadable) } label: {
                         Text(T("읽을 수 없는 메모 \(store.unreadable.count)개", "Unreadable memos: \(store.unreadable.count)"))
-                            .font(.system(size: 9.5))
+                            .font(.system(size: 10))
                             .foregroundStyle(.orange)
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -191,8 +191,8 @@ private struct MemoListView: View {
                     .help(T("Finder에서 보기", "Show in Finder"))
                 } else if store.summaries?.isEmpty ?? true {
                     Text(T("저장된 메모가 없습니다", "No saved memos"))
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.6))
                         .padding(.top, 8)
                 }
             }
@@ -255,7 +255,7 @@ struct MemoTitleField: NSViewRepresentable {
         f.cell?.isScrollable = true
         f.placeholderAttributedString = NSAttributedString(
             string: T("제목", "Title"),
-            attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.35), .font: NSFont.systemFont(ofSize: 14, weight: .semibold)])
+            attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.5), .font: NSFont.systemFont(ofSize: 14, weight: .semibold)])
         f.delegate = context.coordinator
         f.stringValue = text
         context.coordinator.shownID = memoID

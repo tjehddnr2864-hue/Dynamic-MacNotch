@@ -83,9 +83,9 @@ struct PersistentDots: View {
                 let selected = vm.expandedPage == .activity(kind)
                 Button { vm.selectPersistentPage(kind) } label: {
                     Capsule()
-                        .fill(Color.white.opacity(selected ? 0.95 : 0.35))
+                        .fill(Color.white.opacity(selected ? 0.95 : 0.45))
                         .frame(width: selected ? 14 : 6, height: 6)
-                        .frame(width: 20, height: 16)
+                        .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -130,9 +130,9 @@ struct PageDots: View {
                 let selected = vm.expandedPage == .home && option == vm.homeOption
                 Button { vm.selectHomeOption(option) } label: {
                     Capsule()
-                        .fill(Color.white.opacity(selected ? 0.95 : 0.35))
+                        .fill(Color.white.opacity(selected ? 0.95 : 0.45))
                         .frame(width: selected ? 14 : 6, height: 6)
-                        .frame(width: 20, height: 16)   // 누르기 쉬운 영역
+                        .frame(width: 20, height: 20)   // 누르기 쉬운 영역
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -169,6 +169,7 @@ struct TimerPage: View {
             }
         } else {
             draftView
+                .padding(.top, 12)   // 아래 여백이 넓어 보이지 않게 6pt 내린다 (팝업 공통 여백은 위 6, 아래 22)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // 입력 중에 검은 배경을 누르면 입력한 숫자로 확정 (빈칸이면 00)
                 .background {
@@ -233,8 +234,8 @@ struct TimerPage: View {
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.orange.opacity(editing ? 0.9 : 0), lineWidth: 1.5))
             .animation(.interactiveSpring(response: 0.2, dampingFraction: 0.8), value: timer.draft[unit.rawValue])
             Text(unit.label)
-                .font(.system(size: 9.5, weight: .medium))
-                .foregroundStyle(.white.opacity(hovered ? 0.9 : 0.45))
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.white.opacity(hovered ? 0.9 : 0.6))
         }
         .contentShape(Rectangle())
         .onTapGesture { timer.beginEditing(unit) }
@@ -320,7 +321,7 @@ struct TimerDigitField: NSViewRepresentable {
         f.font = NSFont.monospacedDigitSystemFont(ofSize: 21, weight: .semibold)
         f.placeholderAttributedString = NSAttributedString(
             string: String(format: "%02d", timer.draft[unit.rawValue]),
-            attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.3),
+            attributes: [.foregroundColor: NSColor.white.withAlphaComponent(0.5),
                          .font: NSFont.monospacedDigitSystemFont(ofSize: 21, weight: .semibold)])
         f.delegate = context.coordinator
         let coordinator = context.coordinator

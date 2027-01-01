@@ -262,7 +262,7 @@ struct LiquidHUDView: View {
                 Spacer(minLength: 0)
                 VStack(spacing: 0) {
                     if let unit = model.unit {
-                        Text(unit).font(.system(size: 8, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
+                        Text(unit).font(.system(size: 10, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
                     }
                     Text(model.number)
                         .font(.system(size: model.unit == nil ? 21 : 18, weight: .semibold, design: .rounded))

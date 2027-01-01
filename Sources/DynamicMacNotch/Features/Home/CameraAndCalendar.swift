@@ -368,7 +368,7 @@ struct CalendarPage: View {
                             Capsule().fill(e.color).frame(width: 3, height: 24)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(e.title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
-                                Text(CalendarController.timeText(e)).font(.system(size: 9.5)).foregroundStyle(.white.opacity(0.55))
+                                Text(CalendarController.timeText(e)).font(.system(size: 10)).foregroundStyle(.white.opacity(0.55))
                             }
                             Spacer(minLength: 0)
                         }

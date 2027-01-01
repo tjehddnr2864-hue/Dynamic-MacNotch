@@ -327,7 +327,7 @@ struct SyncedLyricsView: View {
                             let isCurrent = line.id == current
                             Text(line.text.isEmpty ? "♪" : line.text)
                                 .font(.system(size: fontSize, weight: .bold))
-                                .foregroundStyle(.white.opacity(isCurrent ? 1 : 0.35))
+                                .foregroundStyle(.white.opacity(isCurrent ? 1 : 0.45))
                                 .blur(radius: isCurrent ? 0 : 0.6)
                                 .scaleEffect(isCurrent ? 1.0 : 0.96, anchor: .leading)
                                 .animation(.spring(response: 0.4, dampingFraction: 0.8), value: isCurrent)

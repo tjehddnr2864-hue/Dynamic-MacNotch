@@ -72,7 +72,7 @@ enum AIService: String, CaseIterable, Identifiable, Codable {
     static let maxShown = 3
 
     /// 확장 노치의 한 줄 높이와 줄 간격
-    static let rowHeight: CGFloat = 30, rowSpacing: CGFloat = 6
+    static let rowHeight: CGFloat = 34, rowSpacing: CGFloat = 6
     /// 세 줄보다 적게 보일 때 줄어드는 높이 (로그인 안내만 보일 때는 줄이지 않는다)
     static func unusedRowsHeight(shown: Int) -> CGFloat {
         shown == 0 ? 0 : CGFloat(maxShown - min(shown, maxShown)) * (rowHeight + rowSpacing)
@@ -410,10 +410,10 @@ struct UsageGlyph: View {
     }
 
     var body: some View {
-        VStack(spacing: 1) {
+        VStack(spacing: large ? 1 : 0) {
             Text(label)
-                .font(.system(size: large ? 10 : 8, weight: large ? .semibold : .medium, design: .rounded))
-                .foregroundStyle(.white.opacity(0.55))
+                .font(.system(size: 10, weight: large ? .semibold : .medium, design: .rounded))
+                .foregroundStyle(.white.opacity(0.6))
                 .lineLimit(1)
                 .fixedSize()
             if ring {
@@ -448,12 +448,12 @@ struct UsagePage: View {
                 if store.refreshing {
                     ProgressView().controlSize(.mini).tint(.white)
                 } else if let latest = services.compactMap({ store.usage[$0]?.fetched }).max() {
-                    Text(Self.ago(latest)).font(.system(size: 10)).foregroundStyle(.white.opacity(0.45))
+                    Text(Self.ago(latest)).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
                 }
                 Button { store.refresh() } label: {
                     Image(systemName: "arrow.clockwise").font(.system(size: 10, weight: .semibold))
                         .foregroundStyle(.white.opacity(0.7))
-                        .frame(width: 18, height: 18)
+                        .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -495,12 +495,12 @@ struct UsagePage: View {
                     if let u, u.hasData, u.error != nil {
                         // 이전 값을 보여 주는 중: 이번 새로고침은 실패 (예: 다시 로그인 필요)
                         Image(systemName: "exclamationmark.circle.fill")
-                            .font(.system(size: 9))
+                            .font(.system(size: 10))
                             .foregroundStyle(.orange)
                             .help(Self.errorText(u.error, loading: false))
                     }
                 }
-                .frame(width: 66, alignment: .leading)
+                .frame(width: 66, height: AIService.rowHeight, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -508,7 +508,7 @@ struct UsagePage: View {
             if let u, u.hasData {
                 // 한도가 몇 개든 그대로 (하나뿐이면 한 칸이 줄 전체를 쓴다)
                 ForEach(u.windows.prefix(3), id: \.id) { w in
-                    meter(w.label, w, tint: service.tint)
+                    meter(w.label, w, tint: service.tint, short: u.windows.count > 2)
                 }
             } else {
                 Text(Self.errorText(u?.error, loading: u == nil))
@@ -520,18 +520,18 @@ struct UsagePage: View {
         .frame(height: AIService.rowHeight)
     }
 
-    private func meter(_ label: String, _ w: UsageWindow?, tint: Color) -> some View {
+    private func meter(_ label: String, _ w: UsageWindow?, tint: Color, short: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 4) {
-                Text(label).font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+                Text(label).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                 Spacer(minLength: 0)
                 Text(w.map { "\(Int($0.percent.rounded()))%" } ?? "–")
                     .font(.system(size: 10.5, weight: .semibold, design: .rounded)).monospacedDigit()
                     .foregroundStyle(.white)
             }
             BarGauge(value: (w?.percent ?? 0) / 100, tint: UsageGlyph.color(w?.percent, tint: tint))
-            Text(w?.resetsAt.map(Self.resetText) ?? " ")
-                .font(.system(size: 8.5)).foregroundStyle(.white.opacity(0.4)).lineLimit(1)
+            Text(w?.resetsAt.map { Self.resetText($0, short: short) } ?? " ")
+                .font(.system(size: 10)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
         }
         .frame(maxWidth: .infinity)
     }
@@ -546,9 +546,15 @@ struct UsagePage: View {
         }
     }
 
-    static func resetText(_ date: Date) -> String {
+    /// short: 한도가 셋이라 칸이 좁을 때 (남은 시간만)
+    static func resetText(_ date: Date, short: Bool = false) -> String {
         let s = max(0, Int(date.timeIntervalSinceNow))
         let d = s / 86400, h = (s % 86400) / 3600, m = (s % 3600) / 60
+        if short {
+            if d > 0 { return T("\(d)일 \(h)시간 후", "in \(d)d \(h)h") }
+            if h > 0 { return T("\(h)시간 \(m)분 후", "in \(h)h \(m)m") }
+            return T("\(m)분 후", "in \(m)m")
+        }
         if d > 0 { return T("\(d)일 \(h)시간 후 초기화", "Resets in \(d)d \(h)h") }
         if h > 0 { return T("\(h)시간 \(m)분 후 초기화", "Resets in \(h)h \(m)m") }
         return T("\(m)분 후 초기화", "Resets in \(m)m")

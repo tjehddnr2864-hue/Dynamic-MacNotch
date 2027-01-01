@@ -138,8 +138,8 @@ struct ChatCopyButton: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { copiedState.wrappedValue = false }
         } label: {
             ChatIcon.image(copiedState.wrappedValue ? "checkmark" : "doc.on.doc", size: 10, weight: .semibold)
-                .foregroundStyle(.white.opacity(copiedState.wrappedValue ? 0.9 : 0.5))
-                .frame(width: 20, height: 16)
+                .foregroundStyle(.white.opacity(copiedState.wrappedValue ? 0.9 : 0.6))
+                .frame(width: 22, height: 20)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

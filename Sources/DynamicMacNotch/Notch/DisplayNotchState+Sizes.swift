@@ -81,7 +81,7 @@ extension DisplayNotchState {
 
     /// 자원 사용량: 그래프 두 칸 + 네트워크 + 메모리 막대
     var resourceSize: CGSize {
-        CGSize(width: usageFullSize.width, height: notchSize.height + 6 + 150 + 22)
+        CGSize(width: usageFullSize.width, height: notchSize.height + 6 + 152 + 22)
     }
 
     /// AI 사용량: 보이는 서비스 수(1~3줄)에 맞춘 높이. 폭은 같다.
@@ -94,13 +94,13 @@ extension DisplayNotchState {
 
     /// AI 사용량의 가장 큰 크기: 서비스 세 줄(이름 · 5시간 · 주간)이 들어가도록 좌우·아래로 조금 더 넓게
     var usageFullSize: CGSize {
-        CGSize(width: 300 + 2 * (topRadius + 22), height: notchSize.height + 6 + 124 + 22)
+        CGSize(width: 300 + 2 * (topRadius + 22), height: notchSize.height + 6 + 138 + 22)
     }
 
     /// 번역: 칸마다 12pt 한글 15자 × 5줄이 들어가게 AI 사용량보다 좌우·아래로 크게
     /// (한글 한 자 약 10.4pt, 줄 15pt → 글 영역 160×75, 칸 172×100)
     var translateSize: CGSize {
-        CGSize(width: 352 + 2 * (topRadius + 22), height: notchSize.height + 6 + 154 + 22)
+        CGSize(width: 352 + 2 * (topRadius + 22), height: notchSize.height + 6 + 156 + 22)
     }
 
     /// AI 채팅(대화): 답변을 읽을 수 있도록 AI 사용량보다 좌우·아래로 더 크게

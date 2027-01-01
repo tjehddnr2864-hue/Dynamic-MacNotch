@@ -79,7 +79,7 @@ struct ChatPage: View {
                 } else {
                     Text(store.title.isEmpty ? T("새 채팅", "New Chat") : store.title)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(.white.opacity(store.title.isEmpty ? 0.35 : 1))
+                        .foregroundStyle(.white.opacity(store.title.isEmpty ? 0.5 : 1))
                         .lineLimit(1)
                         .padding(.leading, 2)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -188,9 +188,9 @@ struct ChatPage: View {
     /// 질문 아래의 파일 이름. 대화에 그림을 띄우지 않아 메모리가 늘지 않는다.
     private func fileLine(_ symbol: String, _ name: String) -> some View {
         HStack(spacing: 3) {
-            ChatIcon.image(symbol, size: 8.5, weight: .semibold)
+            ChatIcon.image(symbol, size: 9.5, weight: .semibold)
             Text(name)
-                .font(.system(size: 9.5))
+                .font(.system(size: 10))
                 .lineLimit(1)
                 .truncationMode(.middle)
         }
@@ -206,7 +206,9 @@ struct ChatPage: View {
                     .font(.system(size: 11))
                     .foregroundStyle(.orange)
                 if error == .missingKey || error == .noModel || error == .unauthorized || error == .modelNotFound {
-                    Button(T("설정 열기", "Open Settings"), action: openSettings)
+                    Button(action: openSettings) {
+                        Text(T("설정 열기", "Open Settings")).frame(height: 20).contentShape(Rectangle())
+                    }
                         .buttonStyle(.plain)
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white)
@@ -215,7 +217,7 @@ struct ChatPage: View {
         } else if store.truncated {
             Text(T("답변이 길어 중간에 끊겼습니다", "The answer was cut off for length"))
                 .font(.system(size: 11))
-                .foregroundStyle(.white.opacity(0.45))
+                .foregroundStyle(.white.opacity(0.6))
         }
     }
 
@@ -295,7 +297,7 @@ struct ChatPage: View {
                 } else {
                     Text(store.draft.isEmpty ? T("무엇이든 물어보세요", "Ask anything") : store.draft)
                         .font(.system(size: 12))
-                        .foregroundStyle(.white.opacity(store.draft.isEmpty ? 0.35 : 0.92))
+                        .foregroundStyle(.white.opacity(store.draft.isEmpty ? 0.5 : 0.92))
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
@@ -376,9 +378,9 @@ private struct ChatAttachmentChip: View {
                 .truncationMode(.middle)
                 .frame(maxWidth: 72, alignment: .leading)
             Button { remove(attachment) } label: {
-                ChatIcon.image("xmark", size: 8, weight: .bold)
+                ChatIcon.image("xmark", size: 9, weight: .bold)
                     .foregroundStyle(.white.opacity(0.6))
-                    .frame(width: 14, height: 24)
+                    .frame(width: 20, height: 24)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -411,8 +413,8 @@ private struct ChatListView: View {
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(.white.opacity(chat.title.isEmpty ? 0.5 : 0.95))
                             Text(chat.updated.formatted(date: .abbreviated, time: .shortened))
-                                .font(.system(size: 9))
-                                .foregroundStyle(.white.opacity(0.45))
+                                .font(.system(size: 10))
+                                .foregroundStyle(.white.opacity(0.6))
                         }
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -429,8 +431,8 @@ private struct ChatListView: View {
                 }
                 if store.summaries.isEmpty {
                     Text(T("저장된 채팅이 없습니다", "No saved chats"))
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.6))
                         .padding(.top, 8)
                 }
             }

@@ -356,7 +356,7 @@ final class AgentLiveStore: ObservableObject {
 struct AgentLivePage: View {
     @ObservedObject var store: AgentLiveStore
 
-    static let maxSessions = 3, actionRow: CGFloat = 19, sessionHeader: CGFloat = 18, sessionGap: CGFloat = 10
+    static let maxSessions = 3, actionRow: CGFloat = 19, sessionHeader: CGFloat = 20, sessionGap: CGFloat = 10
 
     /// 노치 아래 내용 높이
     static func contentHeight(_ sessions: [AgentLiveStore.Session]) -> CGFloat {
@@ -389,7 +389,7 @@ struct AgentLivePage: View {
                         .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(0.6)).lineLimit(1)
                     Spacer(minLength: 4)
                     TimelineView(.periodic(from: s.started, by: 1)) { ctx in
-                        Text(Self.elapsed(from: s.started, to: ctx.date)).font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.4))
+                        Text(Self.elapsed(from: s.started, to: ctx.date)).font(.system(size: 10).monospacedDigit()).foregroundStyle(.white.opacity(0.6))
                     }
                     Text(AgentLiveStore.stateText(s)).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(s.source.tint)
                 }
@@ -416,13 +416,13 @@ struct AgentLivePage: View {
                     ProgressView().controlSize(.mini).tint(tint)
                 } else {
                     Image(systemName: current ? "circle.dotted" : "checkmark").font(.system(size: 9, weight: .semibold))
-                        .foregroundStyle(current ? tint : .white.opacity(0.35))
+                        .foregroundStyle(current ? tint : .white.opacity(0.55))
                 }
             }
             .frame(width: 12)
             Text(label).font(.system(size: 11.5, weight: current ? .medium : .regular))
-                .foregroundStyle(.white.opacity(current ? 0.9 : 0.45)).lineLimit(1)
-            Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(.white.opacity(current ? 0.45 : 0.25))
+                .foregroundStyle(.white.opacity(current ? 0.9 : 0.6)).lineLimit(1)
+            Image(systemName: "chevron.right").font(.system(size: 8, weight: .semibold)).foregroundStyle(.white.opacity(current ? 0.55 : 0.4))
             Spacer(minLength: 0)
         }
         .frame(height: Self.actionRow)

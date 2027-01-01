@@ -73,12 +73,12 @@ struct ActivityValueView: View {
                 ZStack {
                     RingGauge(value: v, tint: tint, lineWidth: 2.2)
                     Text("\(n)")
-                        .font(.system(size: n >= 100 ? 8 : 9.5, weight: .semibold, design: .rounded))
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(textColor ?? .white)
                         .minimumScaleFactor(0.7)
                 }
-                .frame(width: 23, height: 23)
+                .frame(width: 25, height: 25)
             }
         case .recordingDot:
             RecordingDot()
@@ -109,10 +109,10 @@ struct ActivityValueView: View {
         case .batteryLevel(let level):
             BatteryPercentGlyph(level: level, tint: tint, width: large ? 44 : 32)
         case .labeledText(let label, let text):
-            VStack(spacing: 1) {
+            VStack(spacing: large ? 1 : 0) {
                 Text(label)
-                    .font(.system(size: large ? 10 : 8, weight: large ? .semibold : .medium, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.55))
+                    .font(.system(size: 10, weight: large ? .semibold : .medium, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.6))
                 Text(text)
                     .font(.system(size: large ? 16 : 12.5, weight: large ? .semibold : .regular, design: .rounded))
                     .monospacedDigit()

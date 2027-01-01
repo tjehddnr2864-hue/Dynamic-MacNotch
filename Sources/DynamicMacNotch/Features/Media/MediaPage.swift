@@ -158,7 +158,7 @@ struct VolumeRow: View {
             Button { route.toggleMute() } label: {
                 Image(systemName: route.muted || level == 0 ? "speaker.slash.fill" : "speaker.fill")
                     .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 18, height: 18)
+                    .frame(width: 20, height: 20)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -167,7 +167,7 @@ struct VolumeRow: View {
         }, trailing: {
             Image(systemName: "speaker.wave.3.fill")
                 .font(.system(size: 11, weight: .semibold))
-                .frame(width: 18, height: 18)
+                .frame(width: 20, height: 20)
         })
         // 음량 키·제어 센터로 바뀐 값은 바가 미끄러지듯 따라간다 (직접 끄는 동안은 손가락을 바로 따라감)
         .animation(dragging == nil ? .spring(response: 0.22, dampingFraction: 0.9) : nil, value: level)

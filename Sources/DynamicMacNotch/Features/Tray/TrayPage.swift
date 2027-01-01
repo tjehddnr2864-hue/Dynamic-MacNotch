@@ -75,7 +75,7 @@ struct TrayPage: View {
                 .font(.system(size: 19, weight: .semibold))
             Text(title).font(.system(size: 11, weight: .semibold))
             if !vm.isFileDragging {
-                Text(T("클릭 또는 끌어다 놓기", "Click or drop files")).font(.system(size: 9)).foregroundStyle(.white.opacity(0.45))
+                Text(T("클릭·끌어 놓기", "Click or drop")).font(.system(size: 10)).foregroundStyle(.white.opacity(0.6))
             }
         }
         .foregroundStyle(on ? Color.white : Color.white.opacity(0.7))
@@ -109,24 +109,28 @@ struct TrayPage: View {
         return true
     }
 
+    private static func headerIcon(_ symbol: String) -> some View {
+        Image(systemName: symbol).frame(width: 22, height: 20).contentShape(Rectangle())   // 누르기 쉬운 영역
+    }
+
     /// 보관 중인 파일 목록. 각 파일을 끌어내 다른 앱에 첨부할 수 있다.
     private var itemList: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 8) {
+            HStack(spacing: 0) {
                 Text(T("트레이 \(store.items.count)", "Tray \(store.items.count)"))
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.7))
                 Spacer()
                 Button {
                     FilePicker.choose(.tray) { store.add($0) }
-                } label: { Image(systemName: "plus") }
+                } label: { Self.headerIcon("plus") }
                     .help(T("파일 골라서 추가", "Add files"))
                 Button {
                     let chosen = store.items.filter { store.selection.contains($0.id) }
                     store.airDrop((chosen.isEmpty ? store.items : chosen).map(\.url))
-                } label: { Image(systemName: "airplayaudio") }
+                } label: { Self.headerIcon("airplayaudio") }
                     .help(store.selection.isEmpty ? T("모두 에어드랍", "AirDrop all") : T("선택한 파일 에어드랍", "AirDrop selected"))
-                Button { store.clear() } label: { Image(systemName: "trash") }
+                Button { store.clear() } label: { Self.headerIcon("trash") }
                     .help(T("모두 비우기", "Clear all"))
             }
             .buttonStyle(.plain)
@@ -324,7 +328,7 @@ struct TrayItemView: View {
                 .resizable()
                 .frame(width: 30, height: 30)
             Text(url.lastPathComponent)
-                .font(.system(size: 8.5))
+                .font(.system(size: 10))
                 .foregroundStyle(.white.opacity(selected ? 1 : 0.8))
                 .lineLimit(1)
                 .truncationMode(.middle)

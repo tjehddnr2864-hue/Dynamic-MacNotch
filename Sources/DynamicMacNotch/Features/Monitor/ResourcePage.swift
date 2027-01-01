@@ -30,7 +30,7 @@ struct ResourcePage: View {
 
     private func header(_ title: String, _ value: String?) -> some View {
         HStack(spacing: 4) {
-            Text(title).font(.system(size: 9, weight: .semibold)).foregroundStyle(.white.opacity(0.5))
+            Text(title).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.6))
             Spacer(minLength: 0)
             Text(value ?? "–")
                 .font(.system(size: 10.5, weight: .semibold, design: .rounded)).monospacedDigit()
@@ -84,7 +84,7 @@ struct ResourcePage: View {
                 .clipShape(Capsule())
             }
             .frame(height: 6)
-            HStack(spacing: 8) {
+            HStack(spacing: 7) {
                 ForEach(Self.memoryParts(mem), id: \.label) { part in
                     legend(part.color, part.label, part.bytes)
                 }
@@ -98,8 +98,8 @@ struct ResourcePage: View {
         HStack(spacing: 3) {
             if let color { Circle().fill(color).frame(width: 5, height: 5) }
             Text("\(label) \(Self.gigabytes(bytes))")
-                .font(.system(size: 8.5)).monospacedDigit()
-                .foregroundStyle(.white.opacity(0.55))
+                .font(.system(size: 10)).monospacedDigit()
+                .foregroundStyle(.white.opacity(0.6))
                 .lineLimit(1)
                 .fixedSize()
         }
@@ -110,7 +110,7 @@ struct ResourcePage: View {
     private static func memoryParts(_ mem: MemoryReading?) -> [(label: String, bytes: UInt64, color: Color)] {
         // 검은 노치 위에서 눈부시지 않게 채도와 밝기를 낮춘 색
         [(T("앱", "App"), mem?.app ?? 0, Color(red: 0.29, green: 0.50, blue: 0.74)),
-         (T("압축", "Compressed"), mem?.compressed ?? 0, Color(red: 0.70, green: 0.55, blue: 0.27)),
+         (T("압축", "Comp."), mem?.compressed ?? 0, Color(red: 0.70, green: 0.55, blue: 0.27)),
          (T("와이어드", "Wired"), mem?.wired ?? 0, Color(red: 0.53, green: 0.38, blue: 0.68))]
     }
 

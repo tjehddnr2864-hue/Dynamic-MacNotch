@@ -107,13 +107,13 @@ struct TranslatePage: View {
             if store.input.isEmpty {
                 Text(T("번역할 글", "Text to translate"))
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.3))
+                    .foregroundStyle(.white.opacity(0.5))
                     .allowsHitTesting(false)
             }
         }
         .padding(.horizontal, 6)
         .padding(.top, 5)
-        .padding(.bottom, 20)
+        .padding(.bottom, 22)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .bottomTrailing) {
@@ -143,14 +143,14 @@ struct TranslatePage: View {
             if store.output.isEmpty {
                 Text(placeholder)
                     .font(.system(size: 12))
-                    .foregroundStyle(.white.opacity(0.3))
+                    .foregroundStyle(.white.opacity(0.5))
                     .allowsHitTesting(false)
             }
         }
-        .opacity(store.outputStale ? 0.45 : 1)
+        .opacity(store.outputStale ? 0.6 : 1)
         .padding(.horizontal, 6)
         .padding(.top, 5)
-        .padding(.bottom, 20)
+        .padding(.bottom, 22)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .bottomTrailing) {
@@ -249,7 +249,7 @@ struct TranslatePage: View {
             Image(systemName: symbol)
                 .font(.system(size: 10.5, weight: .semibold))
                 .foregroundStyle(.white.opacity(active ? 1 : 0.7))
-                .frame(width: 20, height: 18)
+                .frame(width: 22, height: 20)
                 .background(Color.white.opacity(active ? 0.18 : 0), in: RoundedRectangle(cornerRadius: 5))
                 .contentShape(Rectangle())
         }
@@ -264,7 +264,7 @@ struct TranslatePage: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 9)
                 .padding(.top, 1.5)   // ⌘↩ 기호 때문에 글자가 위로 떠 보여 살짝 내린다
-                .frame(height: 19)
+                .frame(height: 20)
                 .background(prominent ? Color.accentColor : Color.white.opacity(0.15), in: Capsule())
                 .contentShape(Capsule())
         }
@@ -293,9 +293,10 @@ private struct LanguageMenu: View {
                 Text(label(current))
                     .font(.system(size: 11, weight: .semibold))
                     .lineLimit(1)
-                Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold))
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
             }
             .foregroundStyle(.white.opacity(0.85))
+            .frame(height: 20)
             .contentShape(Rectangle())
         }
         // AppKit 단추로 그리는 .borderlessButton은 노치가 열리며 커지는 동안 매 프레임 다시 그려져 글자 그림이 쌓인다 (열 때마다 약 280KB)
@@ -335,8 +336,8 @@ private struct TranslateListView: View {
                                 .font(.system(size: 10.5, weight: .semibold))
                                 .foregroundStyle(.white.opacity(0.95))
                             Text("\(s.pair) · \(Self.date(s.updated))")
-                                .font(.system(size: 9))
-                                .foregroundStyle(.white.opacity(0.45))
+                                .font(.system(size: 10))
+                                .foregroundStyle(.white.opacity(0.6))
                         }
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -352,8 +353,8 @@ private struct TranslateListView: View {
                 }
                 if store.summaries?.isEmpty ?? true {
                     Text(T("저장된 번역이 없습니다", "No saved translations"))
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(.white.opacity(0.4))
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white.opacity(0.6))
                         .padding(.top, 8)
                 }
             }
