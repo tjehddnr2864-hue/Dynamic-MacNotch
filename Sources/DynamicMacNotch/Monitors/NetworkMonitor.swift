@@ -408,7 +408,7 @@ final class NetworkMonitor: NSObject, CWEventDelegate {
                     kind: .network, presentation: .detail, duration: 4,
                     symbol: "antenna.radiowaves.left.and.right.slash", tint: .orange,
                     value: .text(T("없음", "None")), title: T("연결된 네트워크 없음", "No Network Connection"),
-                    subtitle: T("Wi-Fi·셀룰러 연결이 끊겼습니다", "Wi-Fi and cellular are disconnected")
+                    subtitle: T("Wi-Fi·셀룰러 연결이 끊겼습니다", "Wi-Fi and cellular are down")
                 ))
             }
             offlineCheck = work

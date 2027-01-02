@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 #if DEV
 /// 개발용: `--display-probe` 모든 조합을 돌려 규칙을 확인한다.
@@ -146,6 +146,26 @@ enum DisplayProbe {
             check(fs([zoomedA]).isEmpty, "windows: zoomed window above the Dock")
             check(fs([fullB, small]) == ["B"], "windows: only the external display")
             check(fs([W(layer: 0, owner: "DynamicMacNotch", frame: a)]).isEmpty, "windows: own windows ignored")
+        }
+
+        // 접힌 노치의 글자: 두 언어 모두 칸 안에, 읽을 수 있는 크기로
+        do {
+            let words = ["On", "Off", "None", "Full", "Done", "Sent", "Failed", "No AirDrop", "Stopped", "Working", "Thinking", "Question", "Allow?",
+                         "Approve", "Next", "Ringing", "Recording", "Connected", "Disconnected", "JP",
+                         "켜짐", "꺼짐", "켬", "끔", "없음", "완충", "완료", "전송 완료", "전송 실패", "사용 불가", "중단됨", "작업 중", "생각 중", "질문", "허락", "승인",
+                         "추천", "수신", "녹화 시작", "연결됨", "해제됨"]
+            // 개수가 붙는 것은 코딩 에이전트의 상태뿐이다
+            let counted = ["Working", "Thinking", "Question", "Allow?", "Approve", "Next", "작업 중", "생각 중", "질문", "허락", "승인", "추천"]
+            for text in words + counted.flatMap({ [$0 + " +1", $0 + " +12"] }) + ["100%", "9:59", "59:59", "1:23:45"] {
+                switch CompactLabel.layout(text) {
+                case .symbol(let name, _):
+                    check(NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil, "compact: no symbol \(name)")
+                case .line(let s, let size):
+                    check(size >= 11 && CompactLabel.measure(s, size) <= CompactLabel.width + 0.5, "compact: \(text) → \(s) \(size)pt")
+                case .lines(let a, let b):
+                    check(max(CompactLabel.measure(a, CompactLabel.linesSize), CompactLabel.measure(b, CompactLabel.linesSize)) <= CompactLabel.width, "compact: \(text) → \(a) / \(b)")
+                }
+            }
         }
 
         print("checks=\(checks) failures=\(failures.count)")

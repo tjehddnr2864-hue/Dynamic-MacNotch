@@ -52,12 +52,15 @@ struct CallCircleButton: View {
 /// 통화 시간 (1초마다 다시 그림, 통화 중에만 존재)
 struct CallDurationText: View {
     var since: Date
-    var font: Font
+    var font: Font = .body
+    /// 접힌 노치: 1시간을 넘어 길어지면 칸에 맞게 줄이는 기본 크기
+    var compactSize: CGFloat? = nil
 
     var body: some View {
         TimelineView(.periodic(from: since, by: 1)) { ctx in
-            Text(Self.format(ctx.date.timeIntervalSince(since)))
-                .font(font)
+            let text = Self.format(ctx.date.timeIntervalSince(since))
+            Text(text)
+                .font(compactSize.map { .system(size: CompactLabel.fitted(text, $0), weight: .regular, design: .rounded) } ?? font)
                 .monospacedDigit()
                 .foregroundStyle(.white)
                 .lineLimit(1)

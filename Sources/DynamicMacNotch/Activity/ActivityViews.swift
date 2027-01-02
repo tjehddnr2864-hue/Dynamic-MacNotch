@@ -3,47 +3,29 @@ import SwiftUI
 
 /// ActivityValue를 크기에 맞게 그린다.
 struct ActivityValueView: View {
-    /// 컴팩트 날개에 한 줄로 넣기엔 긴 두 단어 글자 → (윗줄, 아랫줄). 숫자가 든 값(64% 등)은 나누지 않는다.
-    static func twoLines(_ s: String) -> (String, String)? {
-        guard !s.contains(where: \.isNumber) else { return nil }
-        let parts = s.split(separator: " ", maxSplits: 1).map(String.init)
-        guard parts.count == 2 else { return nil }
-        let width = (s as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13.5, weight: .medium)]).width
-        return width > NotchActivity.compactWing - 12 ? (parts[0], parts[1]) : nil
-    }
-
     var value: ActivityValue
     var tint: Color
     var large = false
     /// 숫자·글자 색 (nil이면 흰색)
     var textColor: Color? = nil
     /// 컴팩트 숫자 글꼴 (HUD·배터리는 조금 작게)
-    var numberFont: Font = NotchActivity.compactNumberFont
+    var numberSize: CGFloat = NotchActivity.compactNumberSize
+
+    private var numberFont: Font { .system(size: numberSize, weight: .regular, design: .rounded) }
 
     var body: some View {
         switch value {
         case .none:
             EmptyView()
         case .text(let s):
-            if !large, let (top, bottom) = Self.twoLines(s) {
-                // 컴팩트: 두 단어 글자('전송 완료'·'녹화 시작')는 작게 위아래로 나눠 노치 안에 여백을 두고 넣는다
-                VStack(spacing: -1) {
-                    Text(top)
-                    Text(bottom)
-                }
-                .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                .lineLimit(1)
-                .foregroundStyle(textColor ?? .white)
-                .fixedSize()
-            } else {
+            if large {
                 RollingText(text: s)
-                    .font(large ? .system(size: 15, weight: .semibold, design: .rounded)
-                          : (s.contains(where: \.isNumber) ? numberFont : NotchActivity.compactFont))
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .lineLimit(1)
-                    // 긴 한 단어(Connected 등)는 잘리지 않게 줄여서 날개 폭 안에 (양옆 여백 남김)
-                    .minimumScaleFactor(large ? 1 : 0.6)
-                    .frame(maxWidth: large ? nil : NotchActivity.compactWing - 12)
+                    .foregroundStyle(textColor ?? .white)
+            } else {
+                CompactLabelView(label: CompactLabel.layout(s, numberSize: numberSize))
                     .foregroundStyle(textColor ?? .white)
             }
         case .percent(let v):
@@ -94,7 +76,7 @@ struct ActivityValueView: View {
                 .monospacedDigit()
                 .foregroundStyle(textColor ?? .white)
         case .elapsed(let since):
-            CallDurationText(since: since, font: large ? .system(size: 18, weight: .semibold, design: .rounded) : numberFont)
+            CallDurationText(since: since, font: .system(size: 18, weight: .semibold, design: .rounded), compactSize: large ? nil : numberSize)
                 .fixedSize()
         case .usage(let label, let percent, let ring):
             UsageGlyph(label: label, percent: percent, ring: ring, tint: tint, large: large)
@@ -146,7 +128,7 @@ struct ActivityLeading: View {
                 .frame(width: size * 0.5, height: size * 0.66)
         } else if let since = activity.startDate {
             // 통화·화면 녹화(계속 표시): 왼쪽에 경과 시간
-            CallDurationText(since: since, font: NotchActivity.compactSmallNumberFont)
+            CallDurationText(since: since, compactSize: NotchActivity.compactSmallNumberSize)
                 .fixedSize()
         } else if activity.kind == .recording {
             RecordingDot()   // 화면 녹화 시작·완료 알림: 좌측 빨간 점 (완료는 우측 초록 체크)
@@ -187,7 +169,7 @@ struct CompactActivityView: View {
             .frame(width: NotchActivity.wing(for: activity), alignment: .center)
             .padding(.leading, 4)
         let value = ActivityValueView(value: activity.value, tint: activity.tint, textColor: activity.valueTint,
-                                      numberFont: NotchActivity.compactNumberFont(for: activity.kind))
+                                      numberSize: NotchActivity.compactNumberSize(for: activity.kind))
             .frame(width: NotchActivity.wing(for: activity), alignment: .center)
             .padding(.trailing, 4)
         ZStack {

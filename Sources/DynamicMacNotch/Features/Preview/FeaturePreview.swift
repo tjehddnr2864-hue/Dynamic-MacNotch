@@ -135,11 +135,11 @@ final class FeaturePreview {
         case .offline:
             center.post(NotchActivity(kind: .network, presentation: .detail, duration: 4, symbol: "antenna.radiowaves.left.and.right.slash",
                                       tint: .orange, value: .text(T("없음", "None")), title: T("연결된 네트워크 없음", "No Network Connection"),
-                                      subtitle: T("Wi-Fi·셀룰러 연결이 끊겼습니다", "Wi-Fi and cellular are disconnected")))
+                                      subtitle: T("Wi-Fi·셀룰러 연결이 끊겼습니다", "Wi-Fi and cellular are down")))
         case .airpods:
             center.post(NotchActivity(kind: .bluetooth, presentation: presentation(AppSettings.shared.btStyle), symbol: "airpodspro",
                                       tint: .green, value: Self.btValue(0.82), title: "AirPods Pro",
-                                      subtitle: T("왼쪽 82% · 오른쪽 84% · 케이스 60%", "Left 82% · Right 84% · Case 60%"),
+                                      subtitle: T("L 82% · R 84% · 케이스 60%", "L 82% · R 84% · Case 60%"),
                                       detailValue: .percent(0.82), wing: 56, valueTint: .green))
         case .btLow:
             // 실제 연결 알림과 같이 배터리 표시 방식(백분율·원형·둘 다)을 따른다

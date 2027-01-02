@@ -359,7 +359,7 @@ final class TrayStore: NSObject, ObservableObject, NSSharingServiceDelegate {
         airdropFiles = urls
         NSApp.activate(ignoringOtherApps: true)   // 에어드랍 창이 앞으로 나오도록
         guard service.canPerform(withItems: urls) else {
-            postAirDropResult(success: false, message: T("에어드랍을 사용할 수 없습니다", "AirDrop is unavailable"))
+            postAirDropResult(success: false, message: T("사용 불가", "No AirDrop"))
             return
         }
         service.perform(withItems: urls)
